@@ -1,0 +1,68 @@
+server:
+  port: 8080
+  servlet:
+    session:
+      cookie:
+        name: SESION_GE
+        http-only: true
+        same-site: lax
+
+spring:
+  application:
+    name: gestion-evaluaciones
+  datasource:
+    # Contenedor de docker-compose.yml (puerto 5434 de la PC -> 5432 del contenedor)
+    url: jdbc:postgresql://localhost:5434/gestion_evaluaciones
+    username: postgres
+    password: postgres
+  jpa:
+    # El esquema lo crea db/esquema.sql;
+    # Hibernate solo verifica que las entidades coincidan con las tablas.
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  sql:
+    init:
+      # Las tablas y los datos de prueba los carga Docker la primera vez que crea la base
+      # (db/esquema.sql y db/seed.sql). Con INICIALIZAR_BD=always la API los recarga al arrancar.
+      mode: ${INICIALIZAR_BD:never}
+      schema-locations: classpath:db/esquema.sql
+      data-locations: classpath:db/seed.sql
+      encoding: UTF-8
+  # CU001: LDAP de la organización. En desarrollo, servidor LDAP embebido con los consultores de prueba.
+  # Para usar un LDAP real: quitar "embedded" y configurar spring.ldap.urls, base, username y password.
+  ldap:
+    embedded:
+      base-dn: dc=consultora,dc=com
+      ldif: classpath:ldap/consultores.ldif
+      port: 8389
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /api-docs
+
+app:
+  paginacion:
+    filas-por-pagina: 10
+  # Repositorio de configuraciones del sistema (enunciado, CU026): parámetros e instrucciones del cuestionario
+  cuestionario:
+    # Tiempo máximo para completar un cuestionario, desde su inicio (se copia a cada Cuestionario al crearlo)
+    tiempo-maximo-minutos: 20
+    # Cantidad de preguntas por bloque (paso del wizard)
+    preguntas-por-bloque: 4
+    # Cantidad máxima de accesos a un cuestionario EN_PROCESO
+    cantidad-maxima-accesos: 3
+    # Días que un cuestionario ACTIVO puede esperar a ser comenzado (desde la creación de la evaluación)
+    dias-plazo-activo: 7
+    # Longitud de la clave de ingreso (letras y dígitos)
+    longitud-clave: 8
+    instrucciones:
+      encabezado: "No podrá volver atrás una vez que comience el cuestionario."
+      # Ítems separados por "|"
+      items: "Debe responder todas las preguntas de cada bloque antes de avanzar al siguiente paso.|Tiene un tiempo limitado para completar el cuestionario. Se mostrará una cuenta regresiva."
+      pie: "Si sale antes de terminar, sus respuestas quedarán guardadas y podrá retomarlo mientras no se supere el tiempo máximo ni la cantidad máxima de accesos."
