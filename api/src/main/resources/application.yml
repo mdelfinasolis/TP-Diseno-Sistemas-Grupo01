@@ -1,5 +1,11 @@
 server:
   port: 8080
+  servlet:
+    session:
+      cookie:
+        name: SESION_GE
+        http-only: true
+        same-site: lax
 
 spring:
   application:
@@ -10,7 +16,7 @@ spring:
     username: postgres
     password: postgres
   jpa:
-    # El esquema lo crea esquema_gestion_evaluaciones.sql (diagrama de despliegue);
+    # El esquema lo crea db/esquema.sql;
     # Hibernate solo verifica que las entidades coincidan con las tablas.
     hibernate:
       ddl-auto: validate
@@ -20,17 +26,12 @@ spring:
         format_sql: true
   sql:
     init:
-      # always: recrea las tablas y recarga los datos de prueba en cada arranque.
-      # Cambiar a "never" para conservar los datos entre ejecuciones.
-      mode: always
-      schema-locations: classpath:esquema_gestion_evaluaciones.sql
-      data-locations: classpath:data.sql
+      # Las tablas y los datos de prueba los carga Docker la primera vez que crea la base
+      # (db/esquema.sql y db/seed.sql). Con INICIALIZAR_BD=always la API los recarga al arrancar.
+      mode: ${INICIALIZAR_BD:never}
+      schema-locations: classpath:db/esquema.sql
+      data-locations: classpath:db/seed.sql
       encoding: UTF-8
-  thymeleaf:
-    # Las pantallas forman parte de la capa boundary
-    prefix: classpath:/boundary/templates/
-    suffix: .html
-    encoding: UTF-8
   # CU001: LDAP de la organización. En desarrollo, servidor LDAP embebido con los consultores de prueba.
   # Para usar un LDAP real: quitar "embedded" y configurar spring.ldap.urls, base, username y password.
   ldap:
@@ -38,6 +39,12 @@ spring:
       base-dn: dc=consultora,dc=com
       ldif: classpath:ldap/consultores.ldif
       port: 8389
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /api-docs
 
 app:
   paginacion:

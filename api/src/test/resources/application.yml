@@ -12,12 +12,9 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:esquema_gestion_evaluaciones.sql
-      data-locations: classpath:data.sql
+      schema-locations: classpath:db/esquema.sql
+      data-locations: classpath:db/seed.sql
       encoding: UTF-8
-  thymeleaf:
-    prefix: classpath:/boundary/templates/
-    suffix: .html
   ldap:
     embedded:
       base-dn: dc=consultora,dc=com

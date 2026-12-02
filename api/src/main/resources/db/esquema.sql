@@ -1,8 +1,7 @@
 -- =====================================================================
 -- Esquema de la base gestion_evaluaciones (PostgreSQL 16)
--- Tablas de las entidades usadas por CU020, CU021, CU025, CU026 y CU028.
--- Se ejecuta al iniciar la aplicación (spring.sql.init.mode=always):
--- borra y recrea las tablas.
+-- Borra y recrea las tablas. Lo ejecuta Docker al crear la base por primera vez
+-- y el comando de seed (scripts/seed.ps1 o scripts/seed.sh).
 -- =====================================================================
 
 DROP TABLE IF EXISTS respuesta_seleccionada CASCADE;

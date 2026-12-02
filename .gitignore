@@ -1,4 +1,8 @@
-﻿codigo_fuente/target/
+﻿api/target/
+codigo_fuente/
+frontend/node_modules/
+frontend/.next/
+frontend/next-env.d.ts
 *.class
 *.log
 .idea/
