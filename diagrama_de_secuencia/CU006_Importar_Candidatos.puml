@@ -89,7 +89,7 @@ else actor selecciona el archivo y presiona Importar
                 Lector -> Lector : parsearLinea(nroLinea, linea)
             end
 
-            Lector --> GC : List<CandidatoImportadoDTO>
+            Lector --> GC : LecturaCandidatos(registros, errores)
             deactivate Lector
 
             note right of Lector
@@ -104,6 +104,15 @@ else actor selecciona el archivo y presiona Importar
             end note
 
             loop por cada CandidatoImportadoDTO válido
+
+                GC -> CandidatoDAO : buscarPorTipoYNroDocumento(tipoDocumento, nroDocumento)
+                activate CandidatoDAO
+                CandidatoDAO --> GC : Candidato (o null)
+                deactivate CandidatoDAO
+
+                opt el documento corresponde a otro nro de candidato
+                    GC -> GC : se informa la línea con error y no se importa
+                end
 
                 GC -> CandidatoDAO : buscarPorId(nroCandidato)
                 activate CandidatoDAO
@@ -155,7 +164,7 @@ else actor selecciona el archivo y presiona Importar
                 Estrategia --> GC : TIPOIMPORTACION (CREADO, ACTUALIZADO o ELIMINADO)
                 deactivate Estrategia
 
-                GC -> GC : contabilizar(resultado)
+                GC -> GC : contabilizar(cantidades, tipo)
 
             end
 
