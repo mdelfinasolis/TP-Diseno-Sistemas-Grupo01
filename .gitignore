@@ -9,3 +9,4 @@ frontend/next-env.d.ts
 .vscode/
 Thumbs.db
 desktop.ini
+frontend/tsconfig.tsbuildinfo
