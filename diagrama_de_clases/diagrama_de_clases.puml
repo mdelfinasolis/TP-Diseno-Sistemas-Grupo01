@@ -342,7 +342,7 @@ package "Capa de Logica de Negocio (Control)" {
     + obtenerCandidato(nroCandidato: int): Candidato
     + obtenerPorDocumento(tipo: TIPODOCUMENTO, nroDocumento: String): Candidato
     - seleccionarEstrategia(registro: CandidatoImportadoDTO, existente: Candidato): EstrategiaImportacion
-    - contabilizar(tipo: TIPOIMPORTACION): void
+    - contabilizar(cantidades: Map~TIPOIMPORTACION, int~, tipo: TIPOIMPORTACION): void
   }
 
   class GestorEvaluaciones <<control>> {
@@ -424,7 +424,7 @@ package "Capa de Logica de Negocio (Control)" {
     + contarPreguntasPorFactor(codigosFactor: List~String~): Map~String, int~
     + buscarPorFactor(codigoFactor: String): List~Pregunta~
     + obtenerPregunta(codigo: String): Pregunta
-    + obtenerDetallePregunta(codigo: String): PreguntaDetalleDTO
+    + obtenerDetallePregunta(codigo: String): Optional~PreguntaDetalleDTO~
   }
 
   class GestorOpcionesRespuesta <<control>> {
@@ -751,7 +751,6 @@ package "DTOs" {
       - codigo: String
       - nombre: String
       - descripcion: String
-      - tipo: String
     }
 
     class FiltroFactorEntradaDTO <<DTO>> {
@@ -896,6 +895,7 @@ package "DTOs" {
       - codigo: String
       - nombre: String
       - competencia: String
+      - nroOrden: int
     }
 
     class PreguntaListadoDTO <<DTO>> {
@@ -1158,6 +1158,7 @@ package "Capa de Persistencia (DAO)" {
     + guardar(entidad: T): void
     + modificar(entidad: T): void
     + eliminarLogico(id: ID): void {final}
+    # tieneValor(valor: String): boolean {static}
     + buscarPorId(id: ID): T
     + buscarTodos(): List~T~
     # getClaseEntidad(): Class~T~ {abstract}
@@ -1259,6 +1260,8 @@ package "Servicios externos, interfaces y patrones" {
     + MensajeSalidaBuilder()
     + agregarError(error: String): MensajeSalidaBuilder
     + agregarErrores(errores: List~String~): MensajeSalidaBuilder
+    + agregarErrorSi(condicion: boolean, error: String): MensajeSalidaBuilder
+    + titulo(titulo: String): MensajeSalidaBuilder
     + descripcion(descripcion: String): MensajeSalidaBuilder
     + campoConFoco(campo: String): MensajeSalidaBuilder
     + tieneErrores(): boolean
@@ -1266,9 +1269,14 @@ package "Servicios externos, interfaces y patrones" {
   }
 
   class LectorCandidatosCSV {
-    + leer(contenido: InputStream): List~CandidatoImportadoDTO~
-    - validarEncabezado(primeraLinea: String): void
-    - parsearLinea(nroLinea: int, linea: String): CandidatoImportadoDTO
+    + leer(contenido: InputStream): LecturaCandidatos
+    ~ validarEncabezado(primeraLinea: String): void
+    ~ parsearLinea(nroLinea: int, linea: String): CandidatoImportadoDTO
+  }
+
+  class LecturaCandidatos {
+    - registros: List~CandidatoImportadoDTO~
+    - errores: List~String~
   }
 
   interface EstrategiaImportacion <<(I,#9A7D0A) strategy>> {
@@ -1549,5 +1557,7 @@ GestorOpcionesRespuesta ..> MensajeSalidaBuilder : usa
 GestorPreguntas ..> PreguntaDetalleDTO : genera
 PreguntaDetalleDTO ..> ItemPonderacionDTO : contiene
 GestorOpcionesRespuesta ..> FiltroOpcionRespuestaEntradaDTO : recibe
+
+LectorCandidatosCSV ..> LecturaCandidatos : genera
 
 @enduml
