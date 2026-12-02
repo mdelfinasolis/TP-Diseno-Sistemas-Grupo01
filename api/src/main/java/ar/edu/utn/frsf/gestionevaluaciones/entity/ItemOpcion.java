@@ -30,6 +30,12 @@ public class ItemOpcion {
     @Column(name = "descripcion", nullable = false, length = 100)
     private String descripcion;
 
+    public ItemOpcion(OpcionRespuesta opcionRespuesta, int orden, String descripcion) {
+        this.opcionRespuesta = opcionRespuesta;
+        this.orden = orden;
+        this.descripcion = descripcion;
+    }
+
     protected ItemOpcion() {
     }
 

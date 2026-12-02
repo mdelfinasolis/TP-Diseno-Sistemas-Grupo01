@@ -1,20 +1,23 @@
 package ar.edu.utn.frsf.gestionevaluaciones.entity;
 
+import ar.edu.utn.frsf.gestionevaluaciones.interfaces.IAuditable;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
-import jakarta.persistence.OneToMany;
-import java.util.ArrayList;
-import java.util.List;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "pregunta")
-public class Pregunta {
+public class Pregunta implements IAuditable {
 
     @Id
     @Column(name = "codigo_pregunta", length = 20)
@@ -46,11 +49,48 @@ public class Pregunta {
     @OneToMany(mappedBy = "pregunta", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PreguntaItemPonderacion> ponderaciones = new ArrayList<>();
 
+    /** Ponderaciones quitadas por limpiarPonderaciones que todavía pueden reutilizarse. */
+    @Transient
+    private List<PreguntaItemPonderacion> ponderacionesAnteriores = new ArrayList<>();
+
+    /** CU022: actualiza los datos editables de la pregunta. */
+    public void actualizarDatos(String nombre, String enunciado, String descripcion, OpcionRespuesta opcionRespuesta) {
+        this.nombre = nombre;
+        this.enunciado = enunciado;
+        this.descripcion = descripcion;
+        this.opcionRespuesta = opcionRespuesta;
+    }
+
+    /** CU022: quita las ponderaciones para volver a cargarlas con agregarPonderacion. */
+    public void limpiarPonderaciones() {
+        ponderacionesAnteriores = new ArrayList<>(ponderaciones);
+        ponderaciones.clear();
+    }
+
+    private static boolean mismoItem(ItemOpcion a, ItemOpcion b) {
+        return a.getOrden() == b.getOrden()
+                && a.getOpcionRespuesta().getNombre().equals(b.getOpcionRespuesta().getNombre());
+    }
+
     protected Pregunta() {
     }
 
+    /**
+     * Agrega la ponderación de un ítem. Si la pregunta ya tenía una ponderación para ese ítem
+     * (antes de limpiarPonderaciones), se reutiliza actualizando su valor.
+     */
     public void agregarPonderacion(PreguntaItemPonderacion ponderacion) {
-        ponderaciones.add(ponderacion);
+        PreguntaItemPonderacion anterior = ponderacionesAnteriores.stream()
+                .filter(p -> mismoItem(p.getItem(), ponderacion.getItem()))
+                .findFirst()
+                .orElse(null);
+        if (anterior != null) {
+            anterior.setPonderacion(ponderacion.getPonderacion());
+            ponderacionesAnteriores.remove(anterior);
+            ponderaciones.add(anterior);
+        } else {
+            ponderaciones.add(ponderacion);
+        }
     }
 
     /** Ponderación que otorga el ítem elegido para esta pregunta (0 si el ítem no tiene ponderación). */
@@ -113,5 +153,15 @@ public class Pregunta {
 
     public void setEliminada(boolean eliminada) {
         this.eliminada = eliminada;
+    }
+
+    @Override
+    public String obtenerTipoEntidad() {
+        return "PREGUNTA";
+    }
+
+    @Override
+    public String obtenerIdentificador() {
+        return codigo;
     }
 }
