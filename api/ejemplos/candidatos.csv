@@ -1,0 +1,8 @@
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado
+101;Paz;Martina;43000101;DNI;2000-05-14;M;Argentina;mpaz@mail.com;Universitario;False
+102;Quiroga;Tomás;43000102;DNI;1999-11-02;H;Argentina;tquiroga@mail.com;Terciario;False
+103;Luna;Sofía;AB998877;PP;1998-03-21;M;Chilena;sluna@mail.com;Universitario;False
+16;García;Ana María;42000016;DNI;1993-05-11;M;Argentina;agarcia@nuevo.com;Posgrado;False
+17;Molina;Pablo;42000017;DNI;1990-08-23;H;Argentina;pmolina@mail.com;Terciario;True
+104;Sosa;;43000104;DNI;2001-01-01;H;Argentina;sosa@mail.com;Secundario;False
+105;Ibarra;Lucas;43000105;XX;2001-01-01;H;Argentina;libarra@mail.com;Secundario;False

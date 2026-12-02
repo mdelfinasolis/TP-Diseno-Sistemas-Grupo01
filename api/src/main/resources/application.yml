@@ -8,6 +8,11 @@ server:
         same-site: lax
 
 spring:
+  servlet:
+    # CU006: tamaño máximo del archivo de candidatos
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
   application:
     name: gestion-evaluaciones
   datasource:
