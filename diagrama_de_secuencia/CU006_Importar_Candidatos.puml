@@ -1,0 +1,192 @@
+@startuml
+title CU006 - Importar Candidatos
+
+autonumber
+
+actor Consultor
+
+boundary "PantallaMenuPrincipal" as Menu
+boundary "PantallaImportarCandidatos" as Pantalla
+control "GestorCandidatos" as GC
+participant "LectorCandidatosCSV" as Lector
+participant "EstrategiaImportacion" as Estrategia <<interface>>
+
+database "CandidatoDAO" as CandidatoDAO
+
+entity "Candidato" as Candidato
+
+' =====================================================
+' PASOS 1 y 2 - INICIO
+' =====================================================
+
+Consultor -> Menu : seleccionarImportarCandidatos()
+Menu -> Pantalla : abrir()
+activate Pantalla
+
+Pantalla --> Consultor : mostrar pantalla de selección de archivo
+
+note right of Pantalla
+Datos:
+- Archivo .csv (selector de archivos)
+
+Botones:
+- Importar
+- Cancelar
+end note
+
+alt actor presiona Cancelar
+
+    Consultor -> Pantalla : cancelar()
+    Pantalla --> Consultor : retornar al menú principal
+
+else actor selecciona el archivo y presiona Importar
+
+    ' =================================================
+    ' PASO 3 - SELECCIÓN DEL ARCHIVO
+    ' =================================================
+
+    Consultor -> Pantalla : seleccionarArchivo(archivo)
+    Consultor -> Pantalla : importar()
+
+    alt no seleccionó un archivo .csv
+
+        Pantalla -> Pantalla : mostrarErrores(errores)
+        Pantalla -> Pantalla : emitirAlertaAuditiva()
+        Pantalla --> Consultor : "Debe seleccionar un archivo .csv"
+
+    else archivo seleccionado
+
+        Pantalla -> Pantalla : mostrarProgreso()
+
+        note right of Pantalla
+        Mientras dura la importación se muestra
+        una barra de estado de avance y el
+        actor puede cancelar la operación.
+        end note
+
+        ' =============================================
+        ' PASO 4 - IMPORTACIÓN
+        ' =============================================
+
+        Pantalla -> GC : importarCandidatos(datos: ImportarCandidatosEntradaDTO)
+        activate GC
+
+        GC -> Lector : leer(contenido)
+        activate Lector
+        Lector -> Lector : validarEncabezado(primeraLinea)
+
+        alt el encabezado no tiene las 11 columnas esperadas
+
+            Lector --> GC : ArchivoInvalidoException
+            GC --> Pantalla : ResultadoImportacionDTO(errores)
+            Pantalla -> Pantalla : mostrarErrores(errores)
+            Pantalla -> Pantalla : emitirAlertaAuditiva()
+            Pantalla --> Consultor : "El archivo no tiene el formato esperado"
+
+        else encabezado válido
+
+            loop por cada línea del archivo
+                Lector -> Lector : parsearLinea(nroLinea, linea)
+            end
+
+            Lector --> GC : List<CandidatoImportadoDTO>
+            deactivate Lector
+
+            note right of Lector
+            Separador ";". Columnas: nro candidato,
+            apellido, nombre, nro documento, tipo
+            documento (DNI/LE/LC/PP), fecha de
+            nacimiento (aaaa-mm-dd), género (H/M),
+            nacionalidad, email, escolaridad,
+            eliminado (True/False).
+            Las líneas con datos inválidos se
+            informan como error y no se importan.
+            end note
+
+            loop por cada CandidatoImportadoDTO válido
+
+                GC -> CandidatoDAO : buscarPorId(nroCandidato)
+                activate CandidatoDAO
+                CandidatoDAO --> GC : Candidato (o null)
+                deactivate CandidatoDAO
+
+                ' -----------------------------------------
+                ' STRATEGY: se elige la acción según la fila
+                ' -----------------------------------------
+
+                GC -> GC : seleccionarEstrategia(registro, existente) : EstrategiaImportacion
+
+                note right of GC
+                - eliminado = True -> EliminarCandidatoEstrategia
+                - nro candidato existente -> ActualizarCandidatoEstrategia
+                - nro candidato nuevo -> CrearCandidatoEstrategia
+                (el nro candidato es la clave única de cada fila)
+                end note
+
+                GC -> Estrategia : aplicar(registro, existente, candidatoDAO)
+                activate Estrategia
+
+                alt CrearCandidatoEstrategia
+
+                    create Candidato
+                    Estrategia -> Candidato : <<create>>\nCandidato(nroCandidato, nombre, apellido,\ntipoDocumento, nroDocumento, ...)
+                    Estrategia -> CandidatoDAO : guardar(candidato)
+                    activate CandidatoDAO
+                    CandidatoDAO --> Estrategia : void
+                    deactivate CandidatoDAO
+
+                else ActualizarCandidatoEstrategia
+
+                    Estrategia -> Candidato : actualizarDatos(nombre, apellido, tipoDocumento,\nnroDocumento, fechaNacimiento, genero, ...)
+                    Estrategia -> CandidatoDAO : modificar(candidato)
+                    activate CandidatoDAO
+                    CandidatoDAO --> Estrategia : void
+                    deactivate CandidatoDAO
+
+                else EliminarCandidatoEstrategia
+
+                    Estrategia -> CandidatoDAO : eliminarLogico(nroCandidato)
+                    activate CandidatoDAO
+                    CandidatoDAO --> Estrategia : void
+                    deactivate CandidatoDAO
+
+                end
+
+                Estrategia --> GC : TIPOIMPORTACION (CREADO, ACTUALIZADO o ELIMINADO)
+                deactivate Estrategia
+
+                GC -> GC : contabilizar(resultado)
+
+            end
+
+            GC --> Pantalla : ResultadoImportacionDTO(creados, actualizados,\neliminados, errores)
+            deactivate GC
+
+            ' =========================================
+            ' PASOS 4 y 5 - ESTADÍSTICA
+            ' =========================================
+
+            Pantalla -> Pantalla : mostrarEstadisticas(resultado)
+            Pantalla --> Consultor : mensaje de éxito con la estadística
+
+            note right of Pantalla
+            - Cantidad Candidatos creados
+            - Cantidad Candidatos actualizados
+            - Cantidad Candidatos eliminados
+            - Líneas con error (si las hubo)
+            end note
+
+            Consultor -> Pantalla : aceptar()
+            Pantalla --> Consultor : retornar al menú principal
+
+        end
+    end
+end
+
+deactivate Pantalla
+
+note over Consultor, Pantalla
+Finaliza CU006.
+end note
+
+@enduml

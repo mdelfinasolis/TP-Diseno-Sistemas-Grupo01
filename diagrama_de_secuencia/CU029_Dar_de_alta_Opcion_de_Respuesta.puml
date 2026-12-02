@@ -1,0 +1,190 @@
+@startuml
+title CU029 - Dar de alta Opción de Respuesta
+
+autonumber
+
+actor Consultor
+
+boundary "PantallaGestionOpcionesRespuesta" as PGO
+boundary "PantallaAltaOpcionRespuesta" as Pantalla
+control "GestorOpcionesRespuesta" as GOR
+participant "MensajeSalidaBuilder" as Builder
+
+database "OpcionRespuestaDAO" as OpcionDAO
+
+entity "OpcionRespuesta" as Opcion
+entity "ItemOpcion" as Item
+
+' =====================================================
+' INICIO: el CU se invoca desde CU024 (botón Nuevo)
+' =====================================================
+
+Consultor -> PGO : nuevo()
+PGO -> Pantalla : abrir()
+activate Pantalla
+
+' =====================================================
+' PASO 1 - PANTALLA DE ALTA
+' =====================================================
+
+Pantalla --> Consultor : mostrar pantalla de alta
+
+note right of Pantalla
+Datos:
+- Nombre
+- Descripción
+- Lista de opciones:
+  orden de visualización, descripción
+
+Botones:
+- Agregar opción / Quitar opción
+- Aceptar
+- Cancelar
+end note
+
+' =====================================================
+' PASO 2 - CARGA DE DATOS
+' =====================================================
+
+loop hasta que el actor cancele o no desee cargar otra opción de respuesta
+
+    loop por cada opción que el actor agrega o quita
+        alt actor agrega una opción
+            Consultor -> Pantalla : agregarOpcion(orden, descripcion)
+            Pantalla --> Consultor : opción agregada a la lista
+        else actor quita una opción
+            Consultor -> Pantalla : quitarOpcion(orden)
+            Pantalla --> Consultor : opción quitada de la lista
+        end
+    end
+
+    alt actor presiona Cancelar
+
+        Consultor -> Pantalla : cancelar()
+        Pantalla --> Consultor : cerrar pantalla
+
+        note over Consultor, Pantalla
+        Finaliza CU029 y retorna al CU024.
+        end note
+
+    else actor presiona Aceptar
+
+        Consultor -> Pantalla : aceptar()
+
+        Pantalla -> GOR : crearOpcion(datos: OpcionRespuestaEntradaDTO)
+        activate GOR
+
+        ' =============================================
+        ' VALIDACIONES (Builder acumula TODOS los errores)
+        ' =============================================
+
+        create Builder
+        GOR -> Builder : <<create>>\nMensajeSalidaBuilder()
+
+        GOR -> GOR : validarDatos(datos) : List<String>
+        GOR -> Builder : agregarErrores(errores)
+
+        note right of GOR
+        validarDatos: nombre omitido,
+        lista sin opciones, opciones sin
+        descripción, campos que superan
+        la longitud máxima.
+        end note
+
+        GOR -> GOR : validarNombreUnico(nombre) : boolean
+        activate GOR
+        GOR -> OpcionDAO : buscarPorId(nombre)
+        activate OpcionDAO
+        OpcionDAO --> GOR : OpcionRespuesta
+        deactivate OpcionDAO
+        deactivate GOR
+
+        opt el nombre ya existe
+            GOR -> Builder : agregarError("La opción de respuesta " + nombre + " ya existe")
+        end
+
+        GOR -> GOR : validarOrdenConsecutivo(datos.items) : boolean
+        opt el orden de visualización no es consecutivo
+            GOR -> Builder : agregarError("El orden de visualización debe ser consecutivo (1, 2, 3...)")
+        end
+
+        GOR -> GOR : validarDescripcionesUnicas(datos.items) : boolean
+        opt una descripción se repite
+            GOR -> Builder : agregarError("La descripción de opción está más de una vez")
+        end
+
+        GOR -> Builder : tieneErrores()
+        Builder --> GOR : boolean
+
+        alt hay errores
+
+            GOR -> Builder : build()
+            Builder --> GOR : MensajeSalidaDTO
+            GOR --> Pantalla : MensajeSalidaDTO(tipo = ERROR, errores)
+            Pantalla -> Pantalla : mostrarErrores(errores)
+            Pantalla -> Pantalla : emitirAlertaAuditiva()
+            Pantalla --> Consultor : errores de validación
+
+            note right of Pantalla
+            Los errores se muestran sin tapar
+            campos ni botones y se conservan
+            los datos. Se vuelve al paso 2.
+            end note
+
+        else datos válidos
+
+            ' =========================================
+            ' CREACIÓN DE LA OPCIÓN DE RESPUESTA
+            ' =========================================
+
+            create Opcion
+            GOR -> Opcion : <<create>>\nOpcionRespuesta(nombre, descripcion)
+
+            loop por cada ItemOpcionEntradaDTO de datos.items
+                GOR -> Opcion : agregarItem(orden, descripcion)
+                activate Opcion
+                create Item
+                Opcion -> Item : <<create>>\nItemOpcion(opcionRespuesta, orden, descripcion)
+                deactivate Opcion
+            end
+
+            GOR -> OpcionDAO : guardar(opcionRespuesta)
+            activate OpcionDAO
+            OpcionDAO --> GOR : void
+            deactivate OpcionDAO
+
+            GOR -> Builder : descripcion("La opción " + nombre +\n" se ha creado correctamente")
+            GOR -> Builder : build()
+            Builder --> GOR : MensajeSalidaDTO
+            GOR --> Pantalla : MensajeSalidaDTO(tipo = EXITO, descripcion)
+            deactivate GOR
+
+            Pantalla --> Consultor : "La opción " + nombre + " se ha creado\ncorrectamente ¿Desea cargar otra?"
+
+            alt actor selecciona SI
+
+                Consultor -> Pantalla : seleccionarSI()
+                Pantalla -> Pantalla : limpiarFormulario()
+                Pantalla --> Consultor : mostrar pantalla de alta vacía
+
+                note right of Pantalla
+                Se vuelve al paso 1.
+                end note
+
+            else actor selecciona NO
+
+                Consultor -> Pantalla : seleccionarNO()
+                Pantalla --> Consultor : cerrar pantalla
+
+                note over Consultor, Pantalla
+                Finaliza CU029 y retorna al CU024,
+                que actualiza la grilla.
+                end note
+            end
+        end
+    end
+end
+
+deactivate Pantalla
+
+@enduml
