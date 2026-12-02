@@ -1,0 +1,219 @@
+@startuml
+title CU017 - Dar de alta Factor
+
+autonumber
+
+actor Consultor
+
+boundary "PantallaMenuPrincipal" as Menu
+boundary "PantallaAltaFactor" as Pantalla
+control "GestorCompetencias" as GComp
+control "GestorFactores" as GF
+participant "MensajeSalidaBuilder" as Builder
+
+database "CompetenciaDAO" as CompDAO
+database "FactorDAO" as FactorDAO
+
+entity "Factor" as Factor
+
+' =====================================================
+' INICIO
+' =====================================================
+
+Consultor -> Menu : seleccionarAltaFactor()
+Menu -> Pantalla : abrir()
+activate Pantalla
+
+' =====================================================
+' PASO 1 - CARGA DE COMPETENCIAS
+' =====================================================
+
+Pantalla -> GComp : listarCompetencias()
+activate GComp
+GComp -> CompDAO : buscarTodos()
+activate CompDAO
+CompDAO --> GComp : List<Competencia>
+deactivate CompDAO
+GComp --> Pantalla : List<CompetenciaListadoDTO>
+deactivate GComp
+
+Pantalla --> Consultor : mostrar pantalla de alta
+
+note right of Pantalla
+Datos:
+- Código
+- Nombre
+- Descripción
+- Competencia (selección)
+- Nro de orden (selección)
+
+Botones:
+- Aceptar
+- Cancelar
+end note
+
+loop hasta que el actor cancele o no desee cargar otro factor
+
+    ' =================================================
+    ' MECANISMO PARA GESTIONAR EL ORDEN DEL FACTOR
+    ' =================================================
+
+    Consultor -> Pantalla : seleccionarCompetencia(codigoCompetencia)
+
+    Pantalla -> GF : buscarFactores(filtros: FiltroFactorEntradaDTO)
+    activate GF
+    GF -> FactorDAO : buscarPorFiltros(codigoCompetencia, "")
+    activate FactorDAO
+    FactorDAO --> GF : List<Factor>
+    deactivate FactorDAO
+    GF --> Pantalla : List<FactorListadoDTO>
+    deactivate GF
+
+    Pantalla -> GF : listarOrdenesDisponibles(codigoCompetencia)
+    activate GF
+    GF -> FactorDAO : buscarPorFiltros(codigoCompetencia, "")
+    activate FactorDAO
+    FactorDAO --> GF : List<Factor>
+    deactivate FactorDAO
+    GF --> Pantalla : List<Integer>
+    deactivate GF
+
+    Pantalla --> Consultor : mostrar factores existentes ordenados\ny números de orden disponibles
+
+    note right of Pantalla
+    Se muestran los factores de la competencia
+    con su nro de orden, y la lista de selección
+    ofrece solo los números libres (huecos y el
+    siguiente al último), sugiriendo el siguiente.
+    end note
+
+    alt actor presiona Cancelar
+
+        Consultor -> Pantalla : cancelar()
+        Pantalla --> Consultor : cerrar pantalla
+
+    else actor completa los datos y presiona Aceptar
+
+        ' =============================================
+        ' PASO 2 - VALIDACIONES
+        ' =============================================
+
+        Consultor -> Pantalla : aceptar()
+
+        Pantalla -> GF : crearFactor(datos: FactorEntradaDTO)
+        activate GF
+
+        create Builder
+        GF -> Builder : <<create>>\nMensajeSalidaBuilder()
+
+        GF -> GF : validarDatos(datos) : List<String>
+        GF -> Builder : agregarErrores(errores)
+
+        note right of GF
+        2.A: se detallan TODAS las omisiones
+        (código, nombre, competencia, nro de orden)
+        y los campos que superan la longitud máxima.
+        end note
+
+        GF -> GF : validarCodigoUnico(codigo) : boolean
+        activate GF
+        GF -> FactorDAO : existeCodigo(codigo)
+        activate FactorDAO
+        FactorDAO --> GF : boolean
+        deactivate FactorDAO
+        deactivate GF
+
+        opt el código ya existe (2.B)
+            GF -> Builder : agregarError("Ya existe un factor con el código " + codigo)
+        end
+
+        GF -> GF : validarNombreUnico(nombre, codigoCompetencia) : boolean
+        activate GF
+        GF -> FactorDAO : existeNombre(nombre, codigoCompetencia)
+        activate FactorDAO
+        FactorDAO --> GF : boolean
+        deactivate FactorDAO
+        deactivate GF
+
+        opt el nombre ya existe en la competencia (2.B)
+            GF -> Builder : agregarError("Ya existe un factor con el nombre " + nombre)
+        end
+
+        GF -> FactorDAO : existeNroOrden(codigoCompetencia, nroOrden)
+        activate FactorDAO
+        FactorDAO --> GF : boolean
+        deactivate FactorDAO
+
+        opt el nro de orden ya existe para la competencia (2.C)
+            GF -> Builder : agregarError("El nro de orden " + nroOrden +\n" ya existe para la competencia")
+        end
+
+        GF -> Builder : tieneErrores()
+        Builder --> GF : boolean
+
+        alt hay errores
+
+            GF -> Builder : build()
+            Builder --> GF : MensajeSalidaDTO
+            GF --> Pantalla : MensajeSalidaDTO(tipo = ERROR, errores)
+            Pantalla -> Pantalla : mostrarErrores(errores)
+            Pantalla -> Pantalla : emitirAlertaAuditiva()
+            Pantalla --> Consultor : errores de validación
+
+            note right of Pantalla
+            Se vuelve al paso 2.
+            end note
+
+        else datos válidos
+
+            ' =========================================
+            ' PASO 3 - REGISTRO DEL FACTOR
+            ' =========================================
+
+            GF -> GComp : obtenerCompetencia(codigoCompetencia)
+            activate GComp
+            GComp -> CompDAO : buscarPorId(codigoCompetencia)
+            activate CompDAO
+            CompDAO --> GComp : Competencia
+            deactivate CompDAO
+            GComp --> GF : Competencia
+            deactivate GComp
+
+            create Factor
+            GF -> Factor : <<create>>\nFactor(codigo, nombre, descripcion,\nnroOrden, competencia)
+
+            GF -> FactorDAO : guardar(factor)
+            activate FactorDAO
+            FactorDAO --> GF : void
+            deactivate FactorDAO
+
+            GF -> Builder : descripcion("El factor " + nombre +\n" se ha creado correctamente")
+            GF -> Builder : build()
+            Builder --> GF : MensajeSalidaDTO
+            GF --> Pantalla : MensajeSalidaDTO(tipo = EXITO, descripcion)
+            deactivate GF
+
+            Pantalla --> Consultor : "El factor " + nombre + " se ha creado\ncorrectamente ¿Desea cargar otro?"
+
+            alt actor selecciona SI
+
+                Consultor -> Pantalla : seleccionarSI()
+                Pantalla -> Pantalla : limpiarFormulario()
+                Pantalla --> Consultor : mostrar pantalla de alta vacía
+
+            else actor selecciona NO
+
+                Consultor -> Pantalla : seleccionarNO()
+                Pantalla --> Consultor : cerrar pantalla
+
+                note over Consultor, Pantalla
+                Finaliza CU017 y retorna al menú principal.
+                end note
+            end
+        end
+    end
+end
+
+deactivate Pantalla
+
+@enduml

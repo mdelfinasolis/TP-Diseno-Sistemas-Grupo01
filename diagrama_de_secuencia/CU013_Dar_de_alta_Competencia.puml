@@ -1,0 +1,160 @@
+@startuml
+title CU013 - Dar de alta Competencia
+
+autonumber
+
+actor Consultor
+
+boundary "PantallaMenuPrincipal" as Menu
+boundary "PantallaAltaCompetencia" as Pantalla
+control "GestorCompetencias" as GComp
+participant "MensajeSalidaBuilder" as Builder
+
+database "CompetenciaDAO" as CompDAO
+
+entity "Competencia" as Competencia
+
+' =====================================================
+' INICIO
+' =====================================================
+
+Consultor -> Menu : seleccionarAltaCompetencia()
+Menu -> Pantalla : abrir()
+activate Pantalla
+
+' =====================================================
+' PASO 1 - PANTALLA DE ALTA
+' =====================================================
+
+Pantalla --> Consultor : mostrar pantalla de alta
+
+note right of Pantalla
+Datos:
+- Código
+- Nombre
+- Descripción
+
+Botones:
+- Aceptar
+- Cancelar
+end note
+
+loop hasta que el actor cancele o no desee cargar otra competencia
+
+    alt actor presiona Cancelar
+
+        Consultor -> Pantalla : cancelar()
+        Pantalla --> Consultor : cerrar pantalla
+
+    else actor completa los datos y presiona Aceptar
+
+        ' =============================================
+        ' PASO 2 - VALIDACIONES
+        ' =============================================
+
+        Consultor -> Pantalla : aceptar()
+
+        Pantalla -> GComp : crearCompetencia(datos: CompetenciaEntradaDTO)
+        activate GComp
+
+        create Builder
+        GComp -> Builder : <<create>>\nMensajeSalidaBuilder()
+
+        GComp -> GComp : validarDatos(datos) : List<String>
+        GComp -> Builder : agregarErrores(errores)
+
+        note right of GComp
+        2.A: se detallan TODAS las omisiones
+        (código, nombre, descripción) y los
+        campos que superan la longitud máxima.
+        end note
+
+        GComp -> GComp : validarCodigoUnico(codigo) : boolean
+        activate GComp
+        GComp -> CompDAO : existeCodigo(codigo)
+        activate CompDAO
+        CompDAO --> GComp : boolean
+        deactivate CompDAO
+        deactivate GComp
+
+        opt el código ya existe
+            GComp -> Builder : agregarError("Ya existe una competencia con el código " + codigo)
+        end
+
+        GComp -> GComp : validarNombreUnico(nombre) : boolean
+        activate GComp
+        GComp -> CompDAO : existeNombre(nombre)
+        activate CompDAO
+        CompDAO --> GComp : boolean
+        deactivate CompDAO
+        deactivate GComp
+
+        opt el nombre ya existe
+            GComp -> Builder : agregarError("Ya existe una competencia con el nombre " + nombre)
+        end
+
+        GComp -> Builder : tieneErrores()
+        Builder --> GComp : boolean
+
+        alt hay errores (2.A y/o 2.B)
+
+            GComp -> Builder : build()
+            Builder --> GComp : MensajeSalidaDTO
+            GComp --> Pantalla : MensajeSalidaDTO(tipo = ERROR, errores)
+            Pantalla -> Pantalla : mostrarErrores(errores)
+            Pantalla -> Pantalla : emitirAlertaAuditiva()
+            Pantalla --> Consultor : errores de validación
+
+            note right of Pantalla
+            Los errores se muestran sin tapar
+            campos ni botones. Se vuelve al paso 2.
+            end note
+
+        else datos válidos
+
+            ' =========================================
+            ' PASO 3 - REGISTRO DE LA COMPETENCIA
+            ' =========================================
+
+            create Competencia
+            GComp -> Competencia : <<create>>\nCompetencia(codigo, nombre, descripcion)
+
+            GComp -> CompDAO : guardar(competencia)
+            activate CompDAO
+            CompDAO --> GComp : void
+            deactivate CompDAO
+
+            GComp -> Builder : descripcion("La competencia " + nombre +\n" se ha creado correctamente")
+            GComp -> Builder : build()
+            Builder --> GComp : MensajeSalidaDTO
+            GComp --> Pantalla : MensajeSalidaDTO(tipo = EXITO, descripcion)
+            deactivate GComp
+
+            Pantalla --> Consultor : "La competencia " + nombre + " se ha creado\ncorrectamente ¿Desea cargar otra?"
+
+            ' =========================================
+            ' PASOS 4 y 5 - CARGAR OTRA
+            ' =========================================
+
+            alt actor selecciona SI
+
+                Consultor -> Pantalla : seleccionarSI()
+                Pantalla -> Pantalla : limpiarFormulario()
+                Pantalla --> Consultor : mostrar pantalla de alta vacía
+
+            else actor selecciona NO
+
+                Consultor -> Pantalla : seleccionarNO()
+                Pantalla --> Consultor : cerrar pantalla
+
+                note over Consultor, Pantalla
+                Finaliza CU013 y retorna al menú principal.
+                end note
+            end
+        end
+    end
+end
+
+deactivate Pantalla
+
+@enduml

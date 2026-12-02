@@ -1,0 +1,142 @@
+@startuml
+title CU024 - Gestionar Opciones de Respuesta
+
+autonumber
+
+actor Consultor
+
+boundary "PantallaMenuPrincipal" as Menu
+boundary "PantallaGestionOpcionesRespuesta" as Pantalla
+control "GestorOpcionesRespuesta" as GOR
+
+database "OpcionRespuestaDAO" as OpcionDAO
+
+' =====================================================
+' PASOS 1 y 2 - INICIO DESDE EL MENÚ
+' =====================================================
+
+Consultor -> Menu : seleccionarOpcionesRespuesta()
+Menu -> Pantalla : abrir()
+activate Pantalla
+
+Pantalla --> Consultor : mostrar criterios de búsqueda en blanco
+
+note right of Pantalla
+Criterio:
+- Nombre de la opción de respuesta
+
+Botones:
+- Buscar, Nuevo, Modificar,
+  Eliminar, Salir
+end note
+
+loop hasta que el actor presione Salir
+
+    alt actor presiona Buscar
+
+        ' =============================================
+        ' PASOS 3 y 4 - BÚSQUEDA POR "CONTIENE"
+        ' =============================================
+
+        Consultor -> Pantalla : ingresarFiltros(filtros: FiltroOpcionRespuestaEntradaDTO)
+        Consultor -> Pantalla : buscar()
+
+        Pantalla -> GOR : buscarOpciones(filtros: FiltroOpcionRespuestaEntradaDTO)
+        activate GOR
+        GOR -> OpcionDAO : buscarPorNombre(nombre)
+        activate OpcionDAO
+        OpcionDAO --> GOR : List<OpcionRespuesta>
+        deactivate OpcionDAO
+        GOR --> Pantalla : List<OpcionRespuestaListadoDTO>
+        deactivate GOR
+
+        note right of OpcionDAO
+        Criterio "contiene", sin distinguir
+        mayúsculas. Con el nombre vacío se
+        devuelven todas las opciones vigentes.
+        end note
+
+        Pantalla -> Pantalla : mostrarGrilla()
+
+        alt no hay resultados
+
+            Pantalla --> Consultor : "No se encontraron opciones de respuesta"
+
+        else hay resultados
+
+            Pantalla --> Consultor : grilla con Nombre y Descripción
+
+        end
+
+    else actor presiona Nuevo
+
+        ' =============================================
+        ' 3.A - ALTA DE OPCIÓN DE RESPUESTA
+        ' =============================================
+
+        Consultor -> Pantalla : nuevo()
+
+        ref over Consultor, Pantalla, GOR
+            CU029 - Dar de alta Opción de Respuesta
+        end ref
+
+        Pantalla -> GOR : buscarOpciones(filtros: FiltroOpcionRespuestaEntradaDTO)
+        activate GOR
+        GOR -> OpcionDAO : buscarPorNombre(nombre)
+        activate OpcionDAO
+        OpcionDAO --> GOR : List<OpcionRespuesta>
+        deactivate OpcionDAO
+        GOR --> Pantalla : List<OpcionRespuestaListadoDTO>
+        deactivate GOR
+        Pantalla -> Pantalla : mostrarGrilla()
+        Pantalla --> Consultor : grilla actualizada
+
+    else actor selecciona una opción y presiona Modificar o Eliminar
+
+        ' =============================================
+        ' PASO 5 - SELECCIÓN, 5.A y 5.B
+        ' =============================================
+
+        Consultor -> Pantalla : seleccionar(opcionRespuesta)
+
+        alt actor presiona Modificar
+
+            Consultor -> Pantalla : modificar()
+
+            ref over Consultor, Pantalla
+                CU030 - Modificar Opción de Respuesta
+                (fuera del alcance: se muestra "en construcción")
+            end ref
+
+        else actor presiona Eliminar
+
+            Consultor -> Pantalla : eliminar()
+
+            ref over Consultor, Pantalla
+                CU031 - Dar de baja Opción de Respuesta
+                (fuera del alcance: se muestra "en construcción")
+            end ref
+
+        end
+
+        Pantalla --> Consultor : grilla actualizada
+
+    else actor presiona Modificar o Eliminar sin seleccionar
+
+        Consultor -> Pantalla : modificar()
+        Pantalla -> Pantalla : emitirAlertaAuditiva()
+        Pantalla --> Consultor : "Debe seleccionar una opción de respuesta"
+
+    end
+end
+
+' =====================================================
+' PASO 6 - FIN
+' =====================================================
+
+Consultor -> Pantalla : salir()
+Pantalla --> Consultor : retornar al menú principal
+
+deactivate Pantalla
+
+@enduml

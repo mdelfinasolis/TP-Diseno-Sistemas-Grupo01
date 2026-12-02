@@ -1,0 +1,265 @@
+@startuml
+title CU022 - Modificar Pregunta
+
+autonumber
+
+actor Consultor
+
+boundary "PantallaGestionPreguntas" as PGP
+boundary "PantallaModifPregunta" as Pantalla
+control "GestorPreguntas" as GestorPreguntas
+control "GestorOpcionesRespuesta" as GOR
+control "GestorAuditoria" as GAud
+participant "MensajeSalidaBuilder" as Builder
+
+database "PreguntaDAO" as PreguntaDAO
+database "OpcionRespuestaDAO" as OpcionDAO
+database "RegistroAuditoriaDAO" as AudDAO
+
+entity "Pregunta" as Pregunta
+entity "OpcionRespuesta" as Opcion
+entity "PreguntaItemPonderacion" as Ponderacion
+entity "RegistroAuditoria" as Registro
+
+' =====================================================
+' INICIO: el CU se invoca desde CU020 con una pregunta
+' seleccionada en la grilla
+' =====================================================
+
+Consultor -> PGP : modificar()
+PGP -> Pantalla : abrir(codigoPregunta)
+activate Pantalla
+
+' =====================================================
+' PASO 1 - CARGA DE LA PREGUNTA Y DE LAS OPCIONES
+' =====================================================
+
+Pantalla -> GestorPreguntas : obtenerDetallePregunta(codigoPregunta)
+activate GestorPreguntas
+GestorPreguntas -> PreguntaDAO : buscarPorId(codigoPregunta)
+activate PreguntaDAO
+PreguntaDAO --> GestorPreguntas : Pregunta
+deactivate PreguntaDAO
+GestorPreguntas -> Pregunta : getFactor()
+GestorPreguntas -> Pregunta : getOpcionRespuesta()
+GestorPreguntas -> Pregunta : getPonderaciones()
+GestorPreguntas --> Pantalla : PreguntaDetalleDTO
+deactivate GestorPreguntas
+
+note right of Pantalla
+PreguntaDetalleDTO:
+- codigo, nombre, enunciado, descripcion
+- competencia y factor (solo lectura)
+- nombreOpcionRespuesta
+- items: List<ItemPonderacionDTO>
+  (orden, descripcion, ponderacion)
+end note
+
+Pantalla -> GOR : listarOpciones()
+activate GOR
+GOR -> OpcionDAO : buscarTodos()
+activate OpcionDAO
+OpcionDAO --> GOR : List<OpcionRespuesta>
+deactivate OpcionDAO
+GOR --> Pantalla : List<OpcionRespuestaListadoDTO>
+deactivate GOR
+
+Pantalla --> Consultor : mostrar pantalla con los datos de la pregunta
+
+note right of Pantalla
+Datos:
+- Competencia (solo lectura)
+- Factor (solo lectura)
+- Nombre de Pregunta
+- Pregunta
+- Descripción (opcional)
+- Opción de Respuesta (selección)
+- Grilla: Orden, Descripción, Ponderación
+
+Botones:
+- Generar con IA (en construcción)
+- Aceptar
+- Cancelar
+end note
+
+' =====================================================
+' PASO 2 - MODIFICACIÓN DE DATOS
+' =====================================================
+
+loop hasta que la modificación se guarde o el actor cancele
+
+    opt actor cambia la opción de respuesta
+
+        Consultor -> Pantalla : seleccionarOpcionRespuesta(nombreOpcion)
+
+        Pantalla -> GOR : obtenerDetalleOpcion(nombreOpcion)
+        activate GOR
+        GOR -> OpcionDAO : buscarPorId(nombreOpcion)
+        activate OpcionDAO
+        OpcionDAO --> GOR : OpcionRespuesta
+        deactivate OpcionDAO
+        GOR --> Pantalla : OpcionRespuestaDetalleDTO
+        deactivate GOR
+
+        Pantalla --> Consultor : mostrar grilla de ítems con ponderaciones en 0
+
+    end
+
+    alt actor presiona Cancelar
+
+        Consultor -> Pantalla : cancelar()
+        Pantalla --> Consultor : cerrar pantalla
+
+        note over Consultor, Pantalla
+        Los datos de la pregunta quedan como estaban.
+        Finaliza CU022 y retorna al CU020.
+        end note
+
+    else actor modifica datos y presiona Aceptar
+
+        Consultor -> Pantalla : aceptar()
+
+        Pantalla -> GestorPreguntas : modificarPregunta(datos: PreguntaEntradaDTO, usuario)
+        activate GestorPreguntas
+
+        ' =============================================
+        ' VALIDACIONES (mismas reglas que CU021)
+        ' =============================================
+
+        create Builder
+        GestorPreguntas -> Builder : <<create>>\nMensajeSalidaBuilder()
+        GestorPreguntas -> GestorPreguntas : validarDatos(datos) : List<String>
+        GestorPreguntas -> GestorPreguntas : validarPonderaciones(datos.ponderaciones) : List<String>
+        GestorPreguntas -> Builder : agregarErrores(errores)
+
+        note right of GestorPreguntas
+        Se acumulan TODOS los errores:
+        - datos blanqueados (omisiones)
+        - campos que superan la longitud máxima
+        - ponderaciones negativas o que no suman 10
+        end note
+
+        GestorPreguntas -> Builder : tieneErrores()
+        Builder --> GestorPreguntas : boolean
+
+        alt hay errores de validación
+
+            GestorPreguntas -> Builder : build()
+            Builder --> GestorPreguntas : MensajeSalidaDTO
+            GestorPreguntas --> Pantalla : MensajeSalidaDTO(tipo = ERROR, errores)
+            Pantalla -> Pantalla : mostrarErrores(errores)
+            Pantalla -> Pantalla : emitirAlertaAuditiva()
+            Pantalla --> Consultor : errores de validación
+
+            note right of Pantalla
+            Se conservan los datos ingresados.
+            Se vuelve al paso 2.
+            end note
+
+        else datos válidos
+
+            GestorPreguntas -> PreguntaDAO : buscarPorId(datos.codigo)
+            activate PreguntaDAO
+            PreguntaDAO --> GestorPreguntas : Pregunta
+            deactivate PreguntaDAO
+
+            GestorPreguntas -> Pregunta : getFactor()
+
+            GestorPreguntas -> PreguntaDAO : existeEnFactorExcluyendo(codigoFactor,\nnombre, enunciado, codigo)
+            activate PreguntaDAO
+            PreguntaDAO --> GestorPreguntas : boolean
+            deactivate PreguntaDAO
+
+            alt otra pregunta del factor ya tiene ese nombre o enunciado
+
+                GestorPreguntas -> Builder : agregarError("La pregunta ya existe\npara esa competencia y factor")
+                GestorPreguntas -> Builder : campoConFoco("nombre")
+                GestorPreguntas -> Builder : build()
+                Builder --> GestorPreguntas : MensajeSalidaDTO
+                GestorPreguntas --> Pantalla : MensajeSalidaDTO(tipo = ERROR, errores, campoConFoco)
+                Pantalla -> Pantalla : mostrarErrores(errores)
+                Pantalla -> Pantalla : emitirAlertaAuditiva()
+                Pantalla -> Pantalla : enfocarCampo("nombre")
+                Pantalla --> Consultor : validación no superada
+
+                note right of Pantalla
+                Se vuelve al paso 2 con
+                foco en el campo Nombre.
+                end note
+
+            else la pregunta no se repite
+
+                GestorPreguntas -> GOR : obtenerOpcionRespuesta(nombreOpcion)
+                activate GOR
+                GOR -> OpcionDAO : buscarPorId(nombreOpcion)
+                activate OpcionDAO
+                OpcionDAO --> GOR : OpcionRespuesta
+                deactivate OpcionDAO
+                GOR --> GestorPreguntas : OpcionRespuesta
+                deactivate GOR
+
+                ' =====================================
+                ' ACTUALIZACIÓN DE LA PREGUNTA
+                ' =====================================
+
+                GestorPreguntas -> Pregunta : actualizarDatos(nombre, enunciado,\ndescripcion, opcionRespuesta)
+                GestorPreguntas -> Pregunta : limpiarPonderaciones()
+
+                loop por cada PonderacionItemEntradaDTO de datos.ponderaciones
+
+                    GestorPreguntas -> Opcion : getItem(ordenItem)
+                    activate Opcion
+                    Opcion --> GestorPreguntas : ItemOpcion
+                    deactivate Opcion
+
+                    create Ponderacion
+                    GestorPreguntas -> Ponderacion : <<create>>\nPreguntaItemPonderacion(pregunta, item, ponderacion)
+
+                    GestorPreguntas -> Pregunta : agregarPonderacion(preguntaItemPonderacion)
+
+                end
+
+                GestorPreguntas -> PreguntaDAO : modificar(pregunta)
+                activate PreguntaDAO
+                PreguntaDAO --> GestorPreguntas : void
+                deactivate PreguntaDAO
+
+                ' =====================================
+                ' REGISTRO DE AUDITORÍA (Facade)
+                ' =====================================
+
+                GestorPreguntas -> GAud : registrar(usuario, MODIFICACION, pregunta)
+                activate GAud
+                GAud -> GAud : crearRegistro(usuario, MODIFICACION, pregunta)
+                create Registro
+                GAud -> Registro : <<create>>\nRegistroAuditoria(usuario, fechaHora,\nMODIFICACION, tipoEntidad, identificador)
+                GAud -> AudDAO : guardar(registro)
+                activate AudDAO
+                AudDAO --> GAud : void
+                deactivate AudDAO
+                GAud --> GestorPreguntas : void
+                deactivate GAud
+
+                GestorPreguntas -> Builder : descripcion("La operación ha culminado con éxito")
+                GestorPreguntas -> Builder : build()
+                Builder --> GestorPreguntas : MensajeSalidaDTO
+                GestorPreguntas --> Pantalla : MensajeSalidaDTO(tipo = EXITO, descripcion)
+                deactivate GestorPreguntas
+
+                Pantalla --> Consultor : "La operación ha culminado con éxito"
+
+                Consultor -> Pantalla : salir()
+                Pantalla --> Consultor : cerrar pantalla
+
+                note over Consultor, Pantalla
+                Finaliza CU022 y retorna al CU020,
+                que actualiza la grilla.
+                end note
+            end
+        end
+    end
+end
+
+deactivate Pantalla
+
+@enduml

@@ -1,0 +1,150 @@
+@startuml
+title CU023 - Dar de baja Pregunta
+
+autonumber
+
+actor Consultor
+
+boundary "PantallaGestionPreguntas" as Pantalla
+control "GestorPreguntas" as GestorPreguntas
+control "GestorAuditoria" as GAud
+
+database "PreguntaDAO" as PreguntaDAO
+database "RegistroAuditoriaDAO" as AudDAO
+
+entity "Pregunta" as Pregunta
+entity "RegistroAuditoria" as Registro
+
+' =====================================================
+' INICIO: el CU se invoca desde CU020 con una pregunta
+' seleccionada en la grilla
+' =====================================================
+
+Consultor -> Pantalla : eliminar()
+activate Pantalla
+
+alt no hay una pregunta seleccionada
+
+    Pantalla -> Pantalla : emitirAlertaAuditiva()
+    Pantalla --> Consultor : "Debe seleccionar una pregunta"
+
+else hay una pregunta seleccionada
+
+    ' =================================================
+    ' PASO 2 - CONFIRMACIÓN
+    ' =================================================
+
+    Pantalla --> Consultor : "Los datos de la pregunta " + nombrePregunta +\n" serán eliminados del sistema"
+
+    note right of Pantalla
+    Botones:
+    - ELIMINAR
+    - CANCELAR
+    end note
+
+    alt actor presiona CANCELAR
+
+        Consultor -> Pantalla : cancelarEliminacion()
+        Pantalla --> Consultor : cerrar mensaje
+
+        note over Consultor, Pantalla
+        Finaliza CU023 y retorna al CU020.
+        end note
+
+    else actor presiona ELIMINAR
+
+        Consultor -> Pantalla : confirmarEliminacion()
+
+        Pantalla -> GestorPreguntas : darDeBajaPregunta(codigo, usuario)
+        activate GestorPreguntas
+
+        GestorPreguntas -> PreguntaDAO : buscarPorId(codigo)
+        activate PreguntaDAO
+        PreguntaDAO --> GestorPreguntas : Pregunta
+        deactivate PreguntaDAO
+
+        alt la pregunta no existe o ya está eliminada
+
+            GestorPreguntas --> Pantalla : MensajeSalidaDTO(tipo = ERROR,\n"La pregunta no existe en el sistema")
+            Pantalla -> Pantalla : mostrarErrores(errores)
+            Pantalla -> Pantalla : emitirAlertaAuditiva()
+            Pantalla --> Consultor : mensaje de error
+
+        else la pregunta existe
+
+            ' =========================================
+            ' BAJA LÓGICA (Template Method en DAOGenerico)
+            ' =========================================
+
+            GestorPreguntas -> PreguntaDAO : eliminarLogico(codigo)
+            activate PreguntaDAO
+            PreguntaDAO -> PreguntaDAO : buscarPorId(codigo)
+            PreguntaDAO -> PreguntaDAO : marcarEliminado(pregunta)
+            activate PreguntaDAO
+            PreguntaDAO -> Pregunta : setEliminada(true)
+            deactivate PreguntaDAO
+            PreguntaDAO -> PreguntaDAO : modificar(pregunta)
+            PreguntaDAO --> GestorPreguntas : void
+            deactivate PreguntaDAO
+
+            note right of PreguntaDAO
+            eliminarLogico es el método plantilla
+            de DAOGenerico: buscar, marcar como
+            eliminado (paso propio de cada DAO)
+            y modificar.
+            end note
+
+            ' =========================================
+            ' REGISTRO DE AUDITORÍA (Facade)
+            ' =========================================
+
+            GestorPreguntas -> GAud : registrar(usuario, BAJA, pregunta)
+            activate GAud
+
+            GAud -> GAud : crearRegistro(usuario, BAJA, pregunta)
+            activate GAud
+            GAud -> Pregunta : obtenerTipoEntidad()
+            activate Pregunta
+            Pregunta --> GAud : "PREGUNTA"
+            deactivate Pregunta
+            GAud -> Pregunta : obtenerIdentificador()
+            activate Pregunta
+            Pregunta --> GAud : codigo
+            deactivate Pregunta
+            create Registro
+            GAud -> Registro : <<create>>\nRegistroAuditoria(usuario, fechaHora,\nBAJA, tipoEntidad, identificador)
+            deactivate GAud
+
+            GAud -> AudDAO : guardar(registro)
+            activate AudDAO
+            AudDAO --> GAud : void
+            deactivate AudDAO
+
+            GAud --> GestorPreguntas : void
+            deactivate GAud
+
+            note right of GAud
+            fechaHora = LocalDateTime.now()
+            usuario = consultor de la sesión
+            end note
+
+            GestorPreguntas --> Pantalla : MensajeSalidaDTO(tipo = EXITO, descripcion)
+            deactivate GestorPreguntas
+
+            Pantalla --> Consultor : "Los datos de la pregunta " + nombrePregunta +\n" han sido eliminados del sistema."
+
+            Consultor -> Pantalla : presiona cualquier tecla
+            Pantalla -> Pantalla : buscar()
+            Pantalla -> Pantalla : mostrarGrilla()
+            Pantalla --> Consultor : grilla actualizada
+
+            note over Consultor, Pantalla
+            Finaliza CU023 y retorna al CU020.
+            end note
+        end
+    end
+end
+
+deactivate Pantalla
+
+@enduml
