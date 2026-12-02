@@ -5,8 +5,8 @@ import ar.edu.utn.frsf.gestionevaluaciones.dto.entrada.FinalizarCuestionarioEntr
 import ar.edu.utn.frsf.gestionevaluaciones.dto.entrada.GuardarBloqueCuestionarioEntradaDTO;
 import ar.edu.utn.frsf.gestionevaluaciones.dto.entrada.LoginCandidatoEntradaDTO;
 import ar.edu.utn.frsf.gestionevaluaciones.dto.entrada.ObtenerBloqueCuestionarioEntradaDTO;
-import ar.edu.utn.frsf.gestionevaluaciones.dto.entrada.RespuestaPreguntaEntradaDTO;
 import ar.edu.utn.frsf.gestionevaluaciones.dto.entrada.ResponderBloqueEntradaDTO;
+import ar.edu.utn.frsf.gestionevaluaciones.dto.entrada.RespuestaPreguntaEntradaDTO;
 import ar.edu.utn.frsf.gestionevaluaciones.dto.salida.BloqueCuestionarioDTO;
 import ar.edu.utn.frsf.gestionevaluaciones.dto.salida.BloqueVistaDTO;
 import ar.edu.utn.frsf.gestionevaluaciones.dto.salida.CuestionarioSalidaDTO;

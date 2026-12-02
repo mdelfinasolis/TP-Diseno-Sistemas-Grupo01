@@ -1,37 +1,22 @@
 package ar.edu.utn.frsf.gestionevaluaciones.dao;
 
 import ar.edu.utn.frsf.gestionevaluaciones.entity.Evaluacion;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
 @Repository
-public class EvaluacionDAO implements IDAO<Evaluacion, Integer> {
-
-    @PersistenceContext
-    private EntityManager em;
+public class EvaluacionDAO extends DAOGenerico<Evaluacion, Integer> {
 
     @Override
-    public void guardar(Evaluacion entidad) {
-        em.persist(entidad);
-    }
-
-    @Override
-    public void modificar(Evaluacion entidad) {
-        em.merge(entidad);
+    protected Class<Evaluacion> getClaseEntidad() {
+        return Evaluacion.class;
     }
 
     /** Evaluacion no tiene atributo de baja lógica en el diagrama de clases ni en el DER. */
     @Override
-    public void eliminarLogico(Integer id) {
-        throw new UnsupportedOperationException("Evaluacion no admite baja lógica en el modelo actual");
-    }
-
-    @Override
-    public Evaluacion buscarPorId(Integer id) {
-        return em.find(Evaluacion.class, id);
+    protected void marcarEliminado(Evaluacion entidad) {
+        throw new UnsupportedOperationException("Evaluacion no admite baja lógica en el modelo");
     }
 
     @Override

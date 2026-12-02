@@ -1,40 +1,22 @@
 package ar.edu.utn.frsf.gestionevaluaciones.dao;
 
 import ar.edu.utn.frsf.gestionevaluaciones.entity.Puesto;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
 @Repository
-public class PuestoDAO implements IDAO<Puesto, String> {
-
-    @PersistenceContext
-    private EntityManager em;
+public class PuestoDAO extends DAOGenerico<Puesto, String> {
 
     @Override
-    public void guardar(Puesto entidad) {
-        em.persist(entidad);
+    protected Class<Puesto> getClaseEntidad() {
+        return Puesto.class;
     }
 
     @Override
-    public void modificar(Puesto entidad) {
-        em.merge(entidad);
-    }
-
-    @Override
-    public void eliminarLogico(String codigo) {
-        Puesto puesto = em.find(Puesto.class, codigo);
-        if (puesto != null) {
-            puesto.setEliminado(true);
-        }
-    }
-
-    @Override
-    public Puesto buscarPorId(String codigo) {
-        return em.find(Puesto.class, codigo);
+    protected void marcarEliminado(Puesto entidad) {
+        entidad.setEliminado(true);
     }
 
     @Override
@@ -74,7 +56,15 @@ public class PuestoDAO implements IDAO<Puesto, String> {
         return query.getResultList();
     }
 
-    private static boolean tieneValor(String valor) {
-        return valor != null && !valor.isBlank();
+    /** CU009: ya existe un puesto (vigente o dado de baja) con ese código. */
+    public boolean existeCodigo(String codigo) {
+        return buscarPorId(codigo) != null;
+    }
+
+    /** CU009: ya existe un puesto (vigente o dado de baja) con ese nombre, sin distinguir mayúsculas. */
+    public boolean existeNombre(String nombre) {
+        return em.createQuery("SELECT COUNT(e) FROM Puesto e WHERE UPPER(e.nombre) = :nombre", Long.class)
+                .setParameter("nombre", nombre == null ? "" : nombre.trim().toUpperCase())
+                .getSingleResult() > 0;
     }
 }

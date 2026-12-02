@@ -2,37 +2,22 @@ package ar.edu.utn.frsf.gestionevaluaciones.dao;
 
 import ar.edu.utn.frsf.gestionevaluaciones.entity.Cuestionario;
 import ar.edu.utn.frsf.gestionevaluaciones.entity.ESTADOCUESTIONARIO;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
 @Repository
-public class CuestionarioDAO implements IDAO<Cuestionario, String> {
-
-    @PersistenceContext
-    private EntityManager em;
+public class CuestionarioDAO extends DAOGenerico<Cuestionario, String> {
 
     @Override
-    public void guardar(Cuestionario entidad) {
-        em.persist(entidad);
-    }
-
-    @Override
-    public void modificar(Cuestionario entidad) {
-        em.merge(entidad);
+    protected Class<Cuestionario> getClaseEntidad() {
+        return Cuestionario.class;
     }
 
     /** Cuestionario no tiene atributo de baja lógica en el diagrama de clases ni en el DER. */
     @Override
-    public void eliminarLogico(String clave) {
-        throw new UnsupportedOperationException("Cuestionario no admite baja lógica en el modelo actual");
-    }
-
-    @Override
-    public Cuestionario buscarPorId(String clave) {
-        return em.find(Cuestionario.class, clave);
+    protected void marcarEliminado(Cuestionario entidad) {
+        throw new UnsupportedOperationException("Cuestionario no admite baja lógica en el modelo");
     }
 
     @Override

@@ -1,5 +1,6 @@
 package ar.edu.utn.frsf.gestionevaluaciones.entity;
 
+import ar.edu.utn.frsf.gestionevaluaciones.interfaces.IAuditable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -10,7 +11,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "factor")
-public class Factor {
+public class Factor implements IAuditable {
 
     @Id
     @Column(name = "codigo_factor", length = 20)
@@ -31,6 +32,14 @@ public class Factor {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "codigo_competencia", nullable = false)
     private Competencia competencia;
+
+    public Factor(String codigo, String nombre, String descripcion, int nroOrden, Competencia competencia) {
+        this.codigo = codigo;
+        this.nombre = nombre;
+        this.descripcion = descripcion;
+        this.nroOrden = nroOrden;
+        this.competencia = competencia;
+    }
 
     protected Factor() {
     }
@@ -61,5 +70,15 @@ public class Factor {
 
     public void setEliminado(boolean eliminado) {
         this.eliminado = eliminado;
+    }
+
+    @Override
+    public String obtenerTipoEntidad() {
+        return "FACTOR";
+    }
+
+    @Override
+    public String obtenerIdentificador() {
+        return codigo;
     }
 }

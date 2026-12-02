@@ -59,6 +59,30 @@ public class Candidato extends Usuario implements IAutenticable {
     @OneToMany(mappedBy = "candidato")
     private List<Cuestionario> cuestionarios = new ArrayList<>();
 
+    public Candidato(int nroCandidato, String nombre, String apellido, TIPODOCUMENTO tipoDocumento,
+                     String nroDocumento, LocalDate fechaNacimiento, GENERO genero, String nacionalidad,
+                     String email, String escolaridad) {
+        super(nroCandidato, nombre, apellido);
+        this.nroCandidato = nroCandidato;
+        actualizarDatos(nombre, apellido, tipoDocumento, nroDocumento, fechaNacimiento, genero, nacionalidad,
+                email, escolaridad);
+    }
+
+    /** CU006: actualiza los datos con los del sistema de candidatos y CV (y lo reactiva si estaba eliminado). */
+    public void actualizarDatos(String nombre, String apellido, TIPODOCUMENTO tipoDocumento, String nroDocumento,
+                                LocalDate fechaNacimiento, GENERO genero, String nacionalidad, String email,
+                                String escolaridad) {
+        actualizarNombre(nombre, apellido);
+        this.tipoDocumento = tipoDocumento;
+        this.nroDocumento = nroDocumento;
+        this.fechaNacimiento = fechaNacimiento;
+        this.genero = genero;
+        this.nacionalidad = nacionalidad;
+        this.email = email;
+        this.escolaridad = escolaridad;
+        this.eliminado = false;
+    }
+
     protected Candidato() {
     }
 

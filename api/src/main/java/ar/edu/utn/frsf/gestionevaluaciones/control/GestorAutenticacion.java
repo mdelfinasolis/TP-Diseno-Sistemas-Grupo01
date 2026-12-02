@@ -11,8 +11,8 @@ import org.springframework.ldap.core.LdapTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.naming.directory.Attribute;
 import java.util.List;
+import javax.naming.directory.Attribute;
 
 import static org.springframework.ldap.query.LdapQueryBuilder.query;
 

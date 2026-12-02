@@ -2,40 +2,22 @@ package ar.edu.utn.frsf.gestionevaluaciones.dao;
 
 import ar.edu.utn.frsf.gestionevaluaciones.entity.Candidato;
 import ar.edu.utn.frsf.gestionevaluaciones.entity.TIPODOCUMENTO;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
 @Repository
-public class CandidatoDAO implements IDAO<Candidato, Integer> {
-
-    @PersistenceContext
-    private EntityManager em;
+public class CandidatoDAO extends DAOGenerico<Candidato, Integer> {
 
     @Override
-    public void guardar(Candidato entidad) {
-        em.persist(entidad);
+    protected Class<Candidato> getClaseEntidad() {
+        return Candidato.class;
     }
 
     @Override
-    public void modificar(Candidato entidad) {
-        em.merge(entidad);
-    }
-
-    @Override
-    public void eliminarLogico(Integer nroCandidato) {
-        Candidato candidato = em.find(Candidato.class, nroCandidato);
-        if (candidato != null) {
-            candidato.setEliminado(true);
-        }
-    }
-
-    @Override
-    public Candidato buscarPorId(Integer nroCandidato) {
-        return em.find(Candidato.class, nroCandidato);
+    protected void marcarEliminado(Candidato entidad) {
+        entidad.setEliminado(true);
     }
 
     @Override
@@ -81,9 +63,5 @@ public class CandidatoDAO implements IDAO<Candidato, Integer> {
                 .getResultStream()
                 .findFirst()
                 .orElse(null);
-    }
-
-    private static boolean tieneValor(String valor) {
-        return valor != null && !valor.isBlank();
     }
 }

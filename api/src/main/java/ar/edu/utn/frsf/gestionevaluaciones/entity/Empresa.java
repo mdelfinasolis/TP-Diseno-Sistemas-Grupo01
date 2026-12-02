@@ -1,5 +1,6 @@
 package ar.edu.utn.frsf.gestionevaluaciones.entity;
 
+import ar.edu.utn.frsf.gestionevaluaciones.interfaces.IAuditable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -9,7 +10,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "empresa")
-public class Empresa {
+public class Empresa implements IAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -28,5 +29,15 @@ public class Empresa {
 
     public String getNombre() {
         return nombre;
+    }
+
+    @Override
+    public String obtenerTipoEntidad() {
+        return "EMPRESA";
+    }
+
+    @Override
+    public String obtenerIdentificador() {
+        return String.valueOf(id);
     }
 }
