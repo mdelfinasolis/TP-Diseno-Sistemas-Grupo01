@@ -32,6 +32,12 @@ public class PuestoCompetencia {
     @Column(name = "ponderacion_minima", nullable = false)
     private int ponderacionMinima;
 
+    public PuestoCompetencia(Puesto puesto, Competencia competencia, int ponderacionMinima) {
+        this.puesto = puesto;
+        this.competencia = competencia;
+        this.ponderacionMinima = ponderacionMinima;
+    }
+
     protected PuestoCompetencia() {
     }
 

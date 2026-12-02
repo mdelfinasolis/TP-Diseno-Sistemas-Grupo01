@@ -1,5 +1,6 @@
 package ar.edu.utn.frsf.gestionevaluaciones.entity;
 
+import ar.edu.utn.frsf.gestionevaluaciones.interfaces.IAuditable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -12,7 +13,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "competencia")
-public class Competencia {
+public class Competencia implements IAuditable {
 
     @Id
     @Column(name = "codigo_competencia", length = 20)
@@ -34,6 +35,12 @@ public class Competencia {
     @OneToMany(mappedBy = "competencia")
     @OrderBy("nroOrden")
     private List<Factor> factores = new ArrayList<>();
+
+    public Competencia(String codigo, String nombre, String descripcion) {
+        this.codigo = codigo;
+        this.nombre = nombre;
+        this.descripcion = descripcion;
+    }
 
     protected Competencia() {
     }
@@ -64,5 +71,15 @@ public class Competencia {
 
     public List<Factor> getFactores() {
         return factores;
+    }
+
+    @Override
+    public String obtenerTipoEntidad() {
+        return "COMPETENCIA";
+    }
+
+    @Override
+    public String obtenerIdentificador() {
+        return codigo;
     }
 }

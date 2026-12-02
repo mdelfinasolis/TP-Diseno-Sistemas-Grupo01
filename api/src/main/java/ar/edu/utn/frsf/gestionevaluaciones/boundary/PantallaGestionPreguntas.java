@@ -7,10 +7,16 @@ import ar.edu.utn.frsf.gestionevaluaciones.dto.entrada.FiltroFactorEntradaDTO;
 import ar.edu.utn.frsf.gestionevaluaciones.dto.entrada.FiltroPreguntaEntradaDTO;
 import ar.edu.utn.frsf.gestionevaluaciones.dto.salida.CompetenciaListadoDTO;
 import ar.edu.utn.frsf.gestionevaluaciones.dto.salida.FactorListadoDTO;
+import ar.edu.utn.frsf.gestionevaluaciones.dto.salida.MensajeSalidaDTO;
 import ar.edu.utn.frsf.gestionevaluaciones.dto.salida.PreguntaListadoDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,7 +25,7 @@ import java.util.List;
 
 /**
  * CU020 - Gestionar Preguntas: criterios de búsqueda (competencia, factor, nombre) y grilla.
- * Los botones Nuevo / Modificar / Eliminar invocan CU021 / CU022 / CU023.
+ * Los botones Nuevo / Modificar / Eliminar invocan CU021 / CU022 / CU023 (la baja se resuelve aquí).
  */
 @RestController
 @RequestMapping("/api/preguntas")
@@ -61,5 +67,16 @@ public class PantallaGestionPreguntas {
                                            @RequestParam(required = false) String codigoFactor,
                                            @RequestParam(required = false) String nombre) {
         return gestorPreguntas.buscarPreguntas(new FiltroPreguntaEntradaDTO(codigoCompetencia, codigoFactor, nombre));
+    }
+
+    /**
+     * CU023 - Dar de baja Pregunta: el consultor confirmó con ELIMINAR. Baja lógica y registro de auditoría.
+     * Responde 200 con "Los datos de la pregunta X han sido eliminados del sistema." o 404 si no existe.
+     */
+    @DeleteMapping("/{codigo}")
+    @Operation(summary = "CU023 - Da de baja (lógica) la pregunta y registra la auditoría")
+    public ResponseEntity<MensajeSalidaDTO> confirmarEliminacion(@PathVariable String codigo, HttpServletRequest request) {
+        MensajeSalidaDTO mensaje = gestorPreguntas.darDeBajaPregunta(codigo.toUpperCase(), SesionConsultor.usuario(request));
+        return ResponseEntity.status(mensaje.esError() ? HttpStatus.NOT_FOUND : HttpStatus.OK).body(mensaje);
     }
 }

@@ -24,6 +24,18 @@ public abstract class Usuario {
     protected Usuario() {
     }
 
+    protected Usuario(Integer id, String nombre, String apellido) {
+        this.id = id;
+        this.nombre = nombre;
+        this.apellido = apellido;
+    }
+
+    /** Actualiza el nombre y el apellido (por ejemplo, al importar los datos de un candidato). */
+    protected void actualizarNombre(String nombre, String apellido) {
+        this.nombre = nombre;
+        this.apellido = apellido;
+    }
+
     protected Usuario(String nombre, String apellido) {
         this.nombre = nombre;
         this.apellido = apellido;

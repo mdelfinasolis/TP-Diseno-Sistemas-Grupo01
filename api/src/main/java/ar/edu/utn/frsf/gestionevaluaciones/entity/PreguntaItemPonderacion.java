@@ -48,6 +48,10 @@ public class PreguntaItemPonderacion {
         return ponderacion;
     }
 
+    public void setPonderacion(double ponderacion) {
+        this.ponderacion = ponderacion;
+    }
+
     public ItemOpcion getItem() {
         return item;
     }
