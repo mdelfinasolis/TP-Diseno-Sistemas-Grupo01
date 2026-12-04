@@ -3,196 +3,152 @@ title CU001 - Autenticar Usuario
 
 autonumber
 
-actor "Usuario No Autenticado" as Usuario
-boundary "PantallaAutenticacion" as Pantalla
-control "GestorAutenticacion" as GA
+participant "Frontend\n(Next.js)" as Front
+boundary "ConsultorController" as CC
+boundary "CandidatoController" as CandC
+control "GestorConsultores" as GCons
 control "GestorCandidatos" as GC
 database "CandidatoDAO" as CDAO
 participant "Servidor LDAP\nde la organización" as LDAP
+entity "Consultor" as Cons
 entity "Candidato" as Cand
 entity "Cuestionario" as Cu
 entity "DetalleCuestionario" as Det
-entity "Consultor" as Cons
-boundary "PantallaMenuPrincipal" as Menu
-boundary "PantallaCompletarCuestionario" as PCC
 
-' =====================================================
-' PASOS 1 Y 2: SELECCIÓN DEL TIPO DE ACCESO
-' =====================================================
-
-Usuario -> Pantalla : seleccionarTipoAcceso()
-activate Pantalla
-
-Pantalla --> Usuario : opciones de acceso:\n- Ingresar como usuario consultor\n- Realizar cuestionario
-
-note over Usuario, Pantalla
-En cualquier flujo el actor puede presionar Salir
-(salir()) o volver a seleccionar el tipo de acceso
-(Observaciones del CU001).
+note over Front
+El Frontend muestra las opciones de acceso
+(Ingresar como usuario consultor / Realizar cuestionario),
+solicita los datos y llama a la API REST.
+Identificador y documento en mayúsculas; contraseña
+y clave con asteriscos.
 end note
 
-alt paso 3 - actor selecciona "Ingresar como usuario consultor"
+alt paso 3 - "Ingresar como usuario consultor"
 
     ' =================================================
     ' PASOS 4 A 6: CONSULTOR (LDAP)
     ' =================================================
 
-    Pantalla --> Usuario : solicita nombre de usuario y contraseña
+    Front -> CC : POST /api/consultores/sesion\niniciarSesion(datos: LoginConsultorEntradaDTO)
+    activate CC
 
-    note right of Pantalla
-    Requerimientos especiales:
-    - identificador SIEMPRE en mayúsculas (máx. 15)
-    - contraseña con asteriscos (máx. 20)
-    end note
+    CC -> GCons : autenticarConsultor(datos: LoginConsultorEntradaDTO)
+    activate GCons
 
-    Usuario -> Pantalla : ingresarCredenciales()
-
-    Pantalla -> GA : autenticarConsultor(datos: LoginConsultorEntradaDTO)
-    activate GA
-
-    GA -> GA : validarLDAP(datos) : boolean
-    GA -> LDAP : autenticación (bind) con usuario y contraseña
+    GCons -> GCons : validarLDAP(datos) : boolean
+    GCons -> LDAP : autenticación (bind) con usuario y contraseña
     activate LDAP
-    LDAP --> GA : resultado
+    LDAP --> GCons : resultado
     deactivate LDAP
 
     alt 5.A - el usuario o la contraseña son inválidos
 
-        GA --> Pantalla : SesionConsultorDTO(valido = false)
+        GCons --> CC : SesionConsultorDTO(valido = false)
+        CC --> Front : 401 MensajeSalidaDTO("El usuario o la\ncontraseña no son válidos")
 
-        Pantalla -> Pantalla : mostrarError("El usuario o la contraseña no son válidos")
-        Usuario -> Pantalla : cerrar mensaje de error
-        Pantalla -> Pantalla : blanquearCampos()
-
-        note right of Pantalla
-        5.A.4: el CU continúa en el paso 4.
+        note right of Front
+        5.A: el Frontend muestra el mensaje,
+        deja los campos en blanco y el CU
+        continúa en el paso 4.
         end note
 
     else usuario y contraseña válidos
 
-        GA -> LDAP : consulta de nombre y apellido del usuario
+        GCons -> GCons : obtenerConsultor(usuario)
+        GCons -> LDAP : consulta de uid, nombre y apellido
         activate LDAP
-        LDAP --> GA : atributos del usuario
+        LDAP --> GCons : atributos del usuario
         deactivate LDAP
 
         create Cons
-        GA -> Cons : <<create>>\nConsultor(nombreUsuario, nombre, apellido)
+        GCons -> Cons : <<create>>\nConsultor(nombreUsuario, nombre, apellido)
 
-        note right of Cons
-        Los datos del consultor salen del LDAP:
-        la contraseña no se guarda en el sistema.
+        GCons -> GCons : crearSesionConsultorDTO(consultor)
+        GCons --> CC : SesionConsultorDTO(valido = true)
+        deactivate GCons
+
+        CC -> CC : guarda SesionConsultorDTO\nen la sesión HTTP
+        CC --> Front : 200 SesionConsultorDTO
+        deactivate CC
+
+        note right of Front
+        Paso 6: el Frontend muestra la pantalla
+        principal del perfil Consultor. Las demás
+        peticiones del consultor llevan la cookie
+        de sesión (InterceptorSesionConsultor).
         end note
-
-        GA --> Pantalla : SesionConsultorDTO(nombreUsuario, nombre,\napellido, valido = true)
-        deactivate GA
-
-        Pantalla -> Pantalla : iniciarSesion(sesion: SesionConsultorDTO)
-
-        Pantalla -> Menu : mostrarMenu()
-        activate Menu
-        Menu --> Usuario : pantalla principal con las opciones\ndel perfil Consultor (paso 6)
-        deactivate Menu
-
     end
 
-else 3.A - actor selecciona "Realizar cuestionario"
+else 3.A - "Realizar cuestionario"
 
     ' =================================================
     ' 3.A: CANDIDATO
     ' =================================================
 
-    Pantalla --> Usuario : solicita tipo y número de documento y clave
+    Front -> CandC : POST /api/candidatos/autenticacion\nautenticarCandidato(datos: LoginCandidatoEntradaDTO)
+    activate CandC
 
-    note right of Pantalla
-    La clave se muestra con asteriscos.
-    end note
-
-    Usuario -> Pantalla : ingresarCredenciales()
-
-    Pantalla -> GA : autenticarCandidato(datos: LoginCandidatoEntradaDTO)
-    activate GA
-
-    GA -> GC : obtenerPorDocumento(tipo, nroDocumento)
+    CandC -> GC : autenticarCandidato(datos: LoginCandidatoEntradaDTO)
     activate GC
+
+    GC -> GC : obtenerPorDocumento(tipo, nroDocumento)
     GC -> CDAO : buscarPorTipoYNroDocumento(tipo, nroDocumento)
     activate CDAO
     CDAO --> GC : Candidato
     deactivate CDAO
-    GC --> GA : Candidato
-    deactivate GC
 
-    opt existe el candidato
+    opt existe el candidato (no eliminado)
 
-        GA -> Cand : validarCredenciales(claveIngreso)
+        GC -> Cand : validarCredenciales(claveIngreso)
         activate Cand
 
-        note right of GA
+        note right of GC
         Invocación a través de IAutenticable
         (Candidato ..|> IAutenticable).
         end note
-
-        Cand -> Cand : getCuestionarios()
 
         loop por cada cuestionario del candidato
             Cand -> Cu : getDetalle()
             activate Cu
             Cu --> Cand : DetalleCuestionario
             deactivate Cu
-
             Cand -> Det : getEstado()
             activate Det
             Det --> Cand : ESTADOCUESTIONARIO
             deactivate Det
-
             Cand -> Cu : getClave()
             activate Cu
             Cu --> Cand : String
             deactivate Cu
         end
 
-        note right of Cand
-        true si algún cuestionario está ACTIVO
-        o EN_PROCESO y su clave coincide con
-        la ingresada (3.A.2).
-        end note
-
-        Cand --> GA : boolean
+        Cand --> GC : boolean
         deactivate Cand
-
     end
 
-    GA --> Pantalla : boolean
-    deactivate GA
+    GC --> CandC : boolean
+    deactivate GC
 
-    alt 3.A.2.1 - no existe el candidato, no tiene cuestionario activo o en proceso, o la clave no se corresponde
+    alt 3.A.2.1 - no existe el candidato, no tiene cuestionario activo o en proceso, o la clave no corresponde
 
-        Pantalla -> Pantalla : mostrarError("Los datos ingresados no son válidos o no existe\nun cuestionario para el Candidato")
-        Usuario -> Pantalla : cerrar mensaje de error
-        Pantalla -> Pantalla : blanquearCampos()
+        CandC --> Front : 401 MensajeSalidaDTO("Los datos ingresados no son válidos\no no existe un cuestionario para el Candidato")
 
-        note right of Pantalla
-        3.A.2.5: el CU continúa en el paso 3.A.
+        note right of Front
+        3.A.2.4: campos en blanco;
+        el CU continúa en el paso 3.A.
         end note
 
     else datos válidos
 
-        Pantalla -> PCC : completarCuestionario()
-        activate PCC
+        CandC -> CandC : guarda LoginCandidatoEntradaDTO\nen la sesión HTTP
+        CandC --> Front : 200 MensajeSalidaDTO(EXITO)
+        deactivate CandC
 
-        ref over Usuario, PCC
-            CU026 - Completar Cuestionario
+        ref over Front, CandC
+            3.A.3: CU026 - Completar Cuestionario
+            (POST /api/cuestionarios/ingreso)
         end ref
-
-        deactivate PCC
-
-        note right of Pantalla
-        3.A.3 y 3.A.4: se presenta la pantalla
-        principal invocando CU026; el CU continúa
-        en el paso 7.
-        end note
-
     end
-
 end
 
 ' =====================================================
@@ -200,10 +156,11 @@ end
 ' =====================================================
 
 opt el consultor presiona "Cerrar sesión"
-    Usuario -> Pantalla : cerrarSesion()
-    Pantalla --> Usuario : vuelve a la selección del tipo de acceso
+    Front -> CC : DELETE /api/consultores/sesion\ncerrarSesion()
+    activate CC
+    CC -> CC : invalida la sesión HTTP
+    CC --> Front : 204
+    deactivate CC
 end
-
-deactivate Pantalla
 
 @enduml

@@ -1,348 +1,309 @@
 @startuml
 title CU025 - Evaluar a Candidatos
 
-actor Consultor
+autonumber
 
-boundary "PantallaEvaluarCandidatos" as Pantalla
+participant "Frontend\n(Next.js)" as Front
+boundary "CandidatoController" as CandC
+boundary "CuestionarioController" as CuC
+boundary "PuestoController" as PC
+boundary "EvaluacionController" as EC
 control "GestorCandidatos" as GC
-control "GestorEvaluaciones" as GE
+control "GestorCuestionarios" as GCu
 control "GestorPuestos" as GP
 control "GestorFactores" as GF
 control "GestorPreguntas" as GPreg
-control "GestorCuestionarios" as GCu
+control "GestorEvaluaciones" as GE
+participant "GeneradorArchivoExcel" as Excel
 database "CandidatoDAO" as CDAO
+database "CuestionarioDAO" as CuDAO
 database "PuestoDAO" as PDAO
 database "EvaluacionDAO" as EDAO
-database "CuestionarioDAO" as CuDAO
+entity "Puesto" as Pu
 entity "Evaluacion" as E
 entity "Cuestionario" as Cu
-entity "DetalleCuestionario" as Det
 
-Consultor -> Pantalla : seleccionarOpcionEvaluarCandidatos()
-activate Pantalla
-
-note right of Pantalla
-Se muestran los filtros:
-- Apellido
-- Nombre
-- Nro. Candidato
+note over Front
+Requiere la sesión de consultor (CU001).
+La selección de candidatos, la grilla
+"Candidatos a evaluar" y los pasos del wizard
+se mantienen en el estado del Frontend.
 end note
 
 ' =========================================================
-' BUSCAR CANDIDATOS
+' PASOS 2 A 4: BUSCAR CANDIDATOS
 ' =========================================================
 
-Consultor -> Pantalla : buscarCandidatos()
-Pantalla -> GC : buscarCandidatos(filtros: FiltroCandidatoEntradaDTO)
+Front -> CandC : GET /api/candidatos?apellido&nombre&nroCandidato\nbuscarCandidatos(filtros)
+activate CandC
+CandC -> GC : buscarCandidatos(filtros: FiltroCandidatoEntradaDTO)
 activate GC
-
 GC -> CDAO : buscarPorFiltros(apellido, nombre, nroCandidato)
 activate CDAO
 CDAO --> GC : List<Candidato>
 deactivate CDAO
-
-GC --> Pantalla : List<CandidatoEvaluadoDTO>
+loop por cada candidato
+    GC -> GC : crearCandidatoEvaluadoDTO(candidato)
+end
+GC --> CandC : List<CandidatoEvaluadoDTO>
 deactivate GC
+CandC --> Front : 200 List<CandidatoEvaluadoDTO>
+deactivate CandC
 
-Pantalla --> Consultor : mostrar candidatos encontrados
+note right of Front
+Pasos 4-5: el consultor selecciona candidatos,
+presiona Agregar / Quitar y luego Siguiente.
+4.A: si no seleccionó ninguno, el Frontend muestra
+"Se debe seleccionar al menos un candidato."
+end note
 
 ' =========================================================
-' SELECCIONAR / AGREGAR CANDIDATOS
+' PASO 6: VERIFICAR CUESTIONARIOS ACTIVOS
 ' =========================================================
 
-Consultor -> Pantalla : seleccionarCandidatos()
+Front -> CuC : GET /api/cuestionarios/activos?nrosCandidatos\nverificarCuestionariosActivos(nrosCandidatos)
+activate CuC
+CuC -> GCu : verificarCuestionariosActivos(nrosCandidatos: List<int>)
+activate GCu
+GCu -> GCu : buscarCuestionariosActivos(nrosCandidatos)
+GCu -> CuDAO : buscarActivosOEnProcesoPorCandidatos(nrosCandidatos)
+activate CuDAO
+CuDAO --> GCu : List<Cuestionario>
+deactivate CuDAO
+loop por cada cuestionario ACTIVO o EN_PROCESO
+    GCu -> Cu : getCandidato()
+    activate Cu
+    Cu --> GCu : Candidato
+    deactivate Cu
+    GCu -> GC : crearCandidatoEvaluadoDTO(candidato)
+    activate GC
+    GC --> GCu : CandidatoEvaluadoDTO
+    deactivate GC
+end
+GCu --> CuC : List<CandidatoEvaluadoDTO>
+deactivate GCu
+CuC --> Front : 200 List<CandidatoEvaluadoDTO>
+deactivate CuC
 
-alt no seleccionó candidatos
-    Pantalla --> Consultor : mostrar mensaje\n"Se debe seleccionar al menos un candidato."
+alt 6.A - hay candidatos con cuestionario activo o en proceso
+    note right of Front
+    El Frontend informa los candidatos que no pueden
+    evaluarse y el CU continúa en el paso 4.
+    end note
+else ningún candidato tiene cuestionario activo
 
-else seleccionó candidatos
+    ' =====================================================
+    ' PASOS 7 A 9: FUNCIÓN / PUESTO Y COMPETENCIAS
+    ' =====================================================
 
-    Consultor -> Pantalla : agregar()
-    Pantalla --> Consultor : actualizar grilla\n"Candidatos a evaluar"
-
-    opt actor desea quitar candidatos
-        Consultor -> Pantalla : quitar()
-        Pantalla --> Consultor : actualizar grilla
+    Front -> PC : GET /api/puestos?codigo&nombre&empresa\nbuscarPuestos(filtros)
+    activate PC
+    PC -> GP : buscarPuestos(filtros: FiltroPuestoEntradaDTO)
+    activate GP
+    GP -> PDAO : buscarPorFiltros(codigo, nombre, empresa)
+    activate PDAO
+    PDAO --> GP : List<Puesto>
+    deactivate PDAO
+    loop por cada puesto
+        GP -> GP : crearPuestoListadoDTO(puesto)
     end
+    GP --> PC : List<PuestoListadoDTO>
+    deactivate GP
+    PC --> Front : 200 List<PuestoListadoDTO>
+    deactivate PC
 
-    ' =====================================================
-    ' VALIDAR CUESTIONARIOS ACTIVOS (Corrección N9 + criterio general)
-    ' =====================================================
+    Front -> PC : GET /api/puestos/{codigo}/competencias\nlistarCompetenciasRequeridas(codigo)
+    activate PC
+    PC -> GP : listarCompetenciasRequeridas(codigoPuesto)
+    activate GP
+    GP -> PDAO : buscarPorId(codigoPuesto)
+    activate PDAO
+    PDAO --> GP : Puesto
+    deactivate PDAO
+    GP -> Pu : getCompetencias()
+    activate Pu
+    Pu --> GP : List<PuestoCompetencia>
+    deactivate Pu
+    loop por cada PuestoCompetencia
+        GP -> GP : crearCompetenciaRequeridaDTO(puestoCompetencia)
+        GP -> GP : esEvaluable(codigoCompetencia)
+        GP -> GF : buscarFactores(FiltroFactorEntradaDTO(codigoCompetencia))
+        activate GF
+        GF --> GP : List<FactorListadoDTO>
+        deactivate GF
+        GP -> GPreg : contarPreguntasPorFactor(codigosFactor)
+        activate GPreg
+        GPreg --> GP : Map<String, Integer>
+        deactivate GPreg
+        note right of GP
+        Evaluable si tiene AL MENOS UN
+        factor con 2 o más preguntas.
+        end note
+    end
+    GP --> PC : List<CompetenciaRequeridaDTO>
+    deactivate GP
+    PC --> Front : 200 List<CompetenciaRequeridaDTO>
+    deactivate PC
 
-    Consultor -> Pantalla : siguiente()
+    alt 9.A - hay competencias no evaluables
+        note right of Front
+        El Frontend informa las competencias que no
+        pueden evaluarse y el CU vuelve al paso 7.
+        end note
+    else todas las competencias son evaluables
 
-    Pantalla -> GE : verificarCuestionariosActivos(nrosCandidatos: List<int>)
-    activate GE
+        ' =================================================
+        ' PASOS 10 Y 11: GENERAR CLAVES
+        ' =================================================
 
-    GE -> GCu : buscarCuestionariosActivos(nrosCandidatos: List<int>)
-    activate GCu
+        Front -> CuC : POST /api/cuestionarios/claves\ngenerarClaves(datos: SeleccionCandidatosEntradaDTO)
+        activate CuC
+        CuC -> GCu : generarClaves(nrosCandidatos: List<int>)
+        activate GCu
+        loop por cada candidato
+            GCu -> GC : obtenerCandidato(nroCandidato)
+            activate GC
+            GC -> CDAO : buscarPorId(nroCandidato)
+            activate CDAO
+            CDAO --> GC : Candidato
+            deactivate CDAO
+            GC --> GCu : Candidato
+            deactivate GC
+            GCu -> GCu : generarClave()
+            loop mientras la clave esté usada
+                GCu -> GCu : claveDisponible(clave)
+                GCu -> CuDAO : buscarPorClave(clave)
+                activate CuDAO
+                CuDAO --> GCu : Cuestionario / null
+                deactivate CuDAO
+            end
+            GCu -> GC : crearCandidatoClaveDTO(candidato, clave)
+            activate GC
+            GC --> GCu : CandidatoClaveDTO
+            deactivate GC
+        end
+        GCu --> CuC : List<CandidatoClaveDTO>
+        deactivate GCu
+        CuC --> Front : 200 List<CandidatoClaveDTO>
+        deactivate CuC
 
-    GCu -> CuDAO : buscarActivosOEnProcesoPorCandidatos(nrosCandidatos)
-    activate CuDAO
-    CuDAO --> GCu : List<Cuestionario>
-    deactivate CuDAO
-
-    GCu --> GE : List<Cuestionario>
-    deactivate GCu
-
-    GE --> Pantalla : List<CandidatoEvaluadoDTO>\n(candidatos no evaluables)
-    deactivate GE
-
-    alt la lista de candidatos no evaluables no está vacía
-
-        Pantalla --> Consultor : mostrar candidatos que\nno pueden ser evaluados nuevamente
-
-        note right of Pantalla
-        Al cerrar el mensaje se vuelve a la
-        grilla "Candidatos a evaluar" (paso 4)
-        para poder quitarlos.
+        note right of Front
+        Paso 12: el Frontend muestra la grilla
+        (apellido, nombre, documento, clave)
+        y el consultor presiona Finalizar.
         end note
 
-    else ningún candidato posee cuestionario activo/en proceso
-
         ' =================================================
-        ' SELECCIONAR PUESTO
+        ' PASOS 13 Y 14: REGISTRAR LA EVALUACIÓN
         ' =================================================
 
-        Pantalla -> GE : buscarFunciones(filtros: FiltroFuncionEntradaDTO)
+        Front -> EC : POST /api/evaluaciones\nevaluarCandidatos(datos: EvaluarCandidatosEntradaDTO)
+        activate EC
+        EC -> GE : evaluarCandidatos(datos: EvaluarCandidatosEntradaDTO)
         activate GE
 
-        GE -> GP : buscarPuestos(filtros: FiltroPuestoEntradaDTO)
-        activate GP
-        GP --> GE : List<PuestoListadoDTO>
-        deactivate GP
+        GE -> GCu : verificarCuestionariosActivos(nrosCandidatos)
+        activate GCu
+        GCu --> GE : List<CandidatoEvaluadoDTO>
+        deactivate GCu
 
-        GE --> Pantalla : List<FuncionBusquedaDTO>
-        deactivate GE
-
-        Pantalla --> Consultor : mostrar pantalla de evaluación
-
-        Consultor -> Pantalla : seleccionarPuesto()
-
-        ' =================================================
-        ' COMPETENCIAS REQUERIDAS Y EVALUABILIDAD (Corrección N9)
-        ' =================================================
-
-        Pantalla -> GE : listarCompetenciasRequeridas(codigoPuesto)
-        activate GE
-
-        GE -> GP : listarCompetenciasRequeridas(codigoPuesto)
-        activate GP
-        GP --> GE : List<CompetenciaRequeridaDTO>
-        deactivate GP
-
-        loop por cada CompetenciaRequeridaDTO
-
-            GE -> GF : buscarFactores(filtros: FiltroFactorEntradaDTO)
-            activate GF
-            GF --> GE : List<FactorListadoDTO>
-            deactivate GF
-
-            GE -> GPreg : contarPreguntasPorFactor(codigosFactor: List<String>)
-            activate GPreg
-            GPreg --> GE : Map<String, int>
-            deactivate GPreg
-
-            GE -> GE : esEvaluable(factores, cantidades)
-
-            note right of GE
-            evaluable = al menos un factor de la
-            competencia tiene 2 o más preguntas.
-            Se asigna al campo evaluable de
-            CompetenciaRequeridaDTO.
-            end note
-
+        loop por cada clave
+            GE -> GCu : claveDisponible(clave)
+            activate GCu
+            GCu --> GE : boolean
+            deactivate GCu
         end
 
-        GE --> Pantalla : List<CompetenciaRequeridaDTO>
-        deactivate GE
+        alt otro consultor evaluó a un candidato o una clave ya está en uso
+            GE --> EC : IllegalStateException / IllegalArgumentException
+            EC --> Front : 409 / 400 MensajeSalidaDTO
+        else datos válidos
+            GE -> GP : obtenerPuesto(codigoPuesto)
+            activate GP
+            GP -> PDAO : buscarPorId(codigoPuesto)
+            activate PDAO
+            PDAO --> GP : Puesto
+            deactivate PDAO
+            GP --> GE : Puesto
+            deactivate GP
 
-        Pantalla --> Consultor : mostrar competencias requeridas
+            create E
+            GE -> E : <<create>>\nEvaluacion(puesto, fechaActual, cantPreguntasPorBloque)
+            GE -> EDAO : guardar(evaluacion)
+            activate EDAO
+            EDAO --> GE
+            deactivate EDAO
 
-        alt alguna CompetenciaRequeridaDTO tiene evaluable = false
+            loop por cada CandidatoClaveDTO
+                GE -> GC : obtenerCandidato(nroCandidato)
+                activate GC
+                GC --> GE : Candidato
+                deactivate GC
+                GE -> GCu : generarCuestionario(evaluacion, candidato, clave)
+                activate GCu
+                create Cu
+                GCu -> Cu : <<create>>\nCuestionario(evaluacion, candidato, clave, tiempoMaximo)
+                note right of Cu
+                Se crea con su DetalleCuestionario
+                en estado ACTIVO.
+                end note
+                GCu -> CuDAO : guardar(cuestionario)
+                activate CuDAO
+                CuDAO --> GCu
+                deactivate CuDAO
+                GCu --> GE : Cuestionario
+                deactivate GCu
+                GE -> E : getCuestionarios().add(cuestionario)
+            end
 
-            Pantalla --> Consultor : mostrar competencias\nno evaluables
+            GE -> GE : crearEvaluacionCreadaDTO(evaluacion)
+            GE --> EC : EvaluacionCreadaDTO(idEvaluacion, nombreArchivoSugerido)
+            deactivate GE
+            EC --> Front : 201 EvaluacionCreadaDTO
+            deactivate EC
 
-            note right of Pantalla
-            El actor presiona Aceptar: el CU
-            finaliza y vuelve a la pantalla principal.
-            Una competencia es evaluable si tiene AL MENOS
-            un factor con 2 o más preguntas (enunciado, 9.A).
-            end note
+            ' =============================================
+            ' PASOS 15 A 17: EXPORTAR CANDIDATOS Y CLAVES
+            ' =============================================
 
-        else todas las competencias pueden evaluarse
-
-            Consultor -> Pantalla : siguiente()
-
-            alt no se seleccionó puesto
-
-                Pantalla --> Consultor : mostrar mensaje\n"Se debe seleccionar al menos una función o puesto."
-
-            else puesto seleccionado
-
-                ' =========================================
-                ' GENERAR CLAVES (Corrección N2 + criterio general)
-                ' =========================================
-
-                Pantalla -> GE : generarClaves(nrosCandidatos: List<int>)
+            opt el consultor exporta el archivo .xls
+                Front -> EC : GET /api/evaluaciones/{id}/exportacion?nombreArchivo\nexportarCandidatosConClaves(id, nombreArchivo)
+                activate EC
+                EC -> GE : exportarCandidatosConClaves(datos: ExportarClavesExcelEntradaDTO)
                 activate GE
-
-                loop por cada candidato
-                    GE -> GCu : generarClave()
+                GE -> EDAO : buscarPorId(idEvaluacion)
+                activate EDAO
+                EDAO --> GE : Evaluacion
+                deactivate EDAO
+                GE -> GCu : buscarPorEvaluacion(idEvaluacion)
+                activate GCu
+                GCu -> CuDAO : buscarPorEvaluacion(idEvaluacion)
+                activate CuDAO
+                CuDAO --> GCu : List<Cuestionario>
+                deactivate CuDAO
+                GCu --> GE : List<Cuestionario>
+                deactivate GCu
+                loop por cada cuestionario
+                    GE -> GCu : crearCandidatoClaveDTO(cuestionario)
                     activate GCu
-                    GCu --> GE : String
+                    GCu --> GE : CandidatoClaveDTO
                     deactivate GCu
                 end
-
-                GE --> Pantalla : List<CandidatoClaveDTO>
+                GE --> EC : ExportacionCandidatosExcelDTO
                 deactivate GE
-
-                Pantalla --> Consultor : mostrar candidatos + claves
-
-                ' =========================================
-                ' FINALIZAR / CANCELAR
-                ' =========================================
-
-                alt actor presiona Cancelar
-
-                    Consultor -> Pantalla : cancelar()
-                    Pantalla --> Consultor : volver a pantalla principal
-
-                else actor presiona Finalizar
-
-                    Consultor -> Pantalla : finalizar()
-
-                    Pantalla -> GE : evaluarCandidatos(datos: EvaluarCandidatosEntradaDTO)
-                    activate GE
-
-                    note right of GE
-                    EvaluarCandidatosEntradaDTO:
-                    - codigoPuesto
-                    - candidatos: List<CandidatoClaveDTO>
-                      (nroCandidato + claveIngreso mostrada)
-                    - cantPreguntasPorBloque
-                    end note
-
-                    GE -> GCu : buscarCuestionariosActivos(nrosCandidatos: List<int>)
-                    activate GCu
-                    GCu -> CuDAO : buscarActivosOEnProcesoPorCandidatos(nrosCandidatos)
-                    activate CuDAO
-                    CuDAO --> GCu : List<Cuestionario>
-                    deactivate CuDAO
-                    GCu --> GE : List<Cuestionario>
-                    deactivate GCu
-
-                    note right of GE
-                    Se vuelve a verificar al confirmar: si otro
-                    consultor evaluó a un candidato mientras tanto,
-                    no se genera la evaluación (un solo
-                    cuestionario activo por candidato).
-                    end note
-
-                    GE -> GP : obtenerPuesto(codigoPuesto)
-                    activate GP
-                    GP -> PDAO : buscarPorId(codigoPuesto)
-                    activate PDAO
-                    PDAO --> GP : Puesto
-                    deactivate PDAO
-                    GP --> GE : Puesto
-                    deactivate GP
-
-                    create E
-                    GE -> E : <<create>>\nEvaluacion(puesto, fechaCreacion,\ncantPreguntasPorBloque)
-
-                    GE -> EDAO : guardar(evaluacion)
-                    activate EDAO
-                    EDAO --> GE : void
-                    deactivate EDAO
-
-                    ' =====================================
-                    ' GENERAR CUESTIONARIOS (Corrección N1)
-                    ' =====================================
-
-                    loop por cada CandidatoClaveDTO en datos.candidatos
-
-                        GE -> GC : obtenerCandidato(nroCandidato)
-                        activate GC
-                        GC -> CDAO : buscarPorId(nroCandidato)
-                        activate CDAO
-                        CDAO --> GC : Candidato
-                        deactivate CDAO
-                        GC --> GE : Candidato
-                        deactivate GC
-
-                        GE -> GCu : generarCuestionario(evaluacion, candidato, claveIngreso)
-                        activate GCu
-
-                        create Cu
-                        GCu -> Cu : <<create>>\nCuestionario(evaluacion, candidato, clave,\ntiempoMaximo)
-
-                        note right of Cu
-                        tiempoMaximo sale del repositorio
-                        de configuraciones (application.yml).
-                        end note
-
-                        create Det
-                        Cu -> Det : <<create>>\nDetalleCuestionario(ESTADOCUESTIONARIO.ACTIVO)
-
-                        GCu -> CuDAO : guardar(cuestionario)
-                        activate CuDAO
-                        CuDAO --> GCu : void
-                        deactivate CuDAO
-
-                        GCu --> GE : Cuestionario
-                        deactivate GCu
-                    end
-
-                    GE --> Pantalla : int (idEvaluacion)
-                    deactivate GE
-
-                    Pantalla --> Consultor : evaluación creada correctamente
-
-                    ' =====================================
-                    ' EXPORTACIÓN OPCIONAL
-                    ' =====================================
-
-                    opt desea exportar candidatos y claves
-
-                        Pantalla --> Consultor : solicitar carpeta destino
-
-                        alt actor cancela selección de carpeta
-
-                            Consultor -> Pantalla : cancelar()
-                            Pantalla --> Consultor : volver a opción de exportación
-
-                        else actor selecciona carpeta
-
-                            Pantalla -> GE : exportarCandidatosConClaves(datos: ExportarClavesExcelEntradaDTO)
-                            activate GE
-
-                            GE -> GCu : buscarPorEvaluacion(idEvaluacion)
-                            activate GCu
-                            GCu -> CuDAO : buscarPorEvaluacion(idEvaluacion)
-                            activate CuDAO
-                            CuDAO --> GCu : List<Cuestionario>
-                            deactivate CuDAO
-                            GCu --> GE : List<Cuestionario>
-                            deactivate GCu
-
-                            note right of GE
-                            Las claves exportadas se leen de los
-                            cuestionarios persistidos: son las mismas
-                            que se mostraron y guardaron.
-                            end note
-
-                            GE --> Pantalla : ExportacionCandidatosExcelDTO
-                            deactivate GE
-
-                            Pantalla --> Consultor : archivo Excel generado
-                        end
-                    end
-                end
+                EC -> Excel : generar(exportacion)
+                activate Excel
+                Excel --> EC : byte[] (.xls)
+                deactivate Excel
+                EC --> Front : 200 application/vnd.ms-excel
+                deactivate EC
+                note right of Front
+                El navegador descarga el archivo
+                aaaa-mm-dd-hh-mm-NombreFunción.xls
+                end note
             end
         end
     end
 end
 
-deactivate Pantalla
 @enduml

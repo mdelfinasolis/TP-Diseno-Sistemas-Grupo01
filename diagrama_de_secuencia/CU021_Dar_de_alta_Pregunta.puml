@@ -3,298 +3,184 @@ title CU021 - Dar de alta Pregunta
 
 autonumber
 
-actor Consultor
-
-boundary "PantallaGestionPreguntas" as PGP
-boundary "PantallaAltaPregunta" as Pantalla
+participant "Frontend\n(Next.js)" as Front
+boundary "CompetenciaController" as CompC
+boundary "FactorController" as FC
+boundary "OpcionRespuestaController" as ORC
+boundary "PreguntaController" as PC
 control "GestorCompetencias" as GComp
 control "GestorFactores" as GF
 control "GestorOpcionesRespuesta" as GOR
-control "GestorPreguntas" as GestorPreguntas
-
+control "GestorPreguntas" as GP
 database "CompetenciaDAO" as CompDAO
 database "FactorDAO" as FactorDAO
-database "OpcionRespuestaDAO" as OpcionDAO
+database "OpcionRespuestaDAO" as ORDAO
 database "PreguntaDAO" as PreguntaDAO
+entity "Pregunta" as Preg
+entity "PreguntaItemPonderacion" as PIP
+entity "OpcionRespuesta" as OR
 
-entity "OpcionRespuesta" as Opcion
-entity "Pregunta" as Pregunta
-entity "PreguntaItemPonderacion" as Ponderacion
+note over Front
+Invocado desde CU020 (botón Nuevo).
+Los datos literales se convierten a
+mayúsculas (ConversionMayusculas).
+end note
 
-' =====================================================
-' INICIO (Corrección N8): mensaje que origina el CU
-' =====================================================
-
-Consultor -> PGP : nuevo()
-PGP -> Pantalla : abrir()
-activate Pantalla
-
-' =====================================================
-' PASO 1 - CARGA INICIAL DE LISTAS (Correcciones N7 y N8)
-' =====================================================
-
-Pantalla -> GComp : listarCompetencias()
+' Paso 1: listas desplegables
+Front -> CompC : GET /api/competencias\nlistarCompetencias()
+activate CompC
+CompC -> GComp : listarCompetencias()
 activate GComp
 GComp -> CompDAO : buscarTodos()
 activate CompDAO
 CompDAO --> GComp : List<Competencia>
 deactivate CompDAO
-GComp --> Pantalla : List<CompetenciaListadoDTO>
+GComp -> GComp : crearCompetenciaListadoDTO(competencia)\n(por cada competencia no eliminada)
+GComp --> CompC : List<CompetenciaListadoDTO>
 deactivate GComp
+CompC --> Front : 200 List<CompetenciaListadoDTO>
+deactivate CompC
 
-Pantalla -> GOR : listarOpciones()
+Front -> ORC : GET /api/opciones-respuesta\nlistarOpciones()
+activate ORC
+ORC -> GOR : listarOpciones()
 activate GOR
-GOR -> OpcionDAO : buscarTodos()
-activate OpcionDAO
-OpcionDAO --> GOR : List<OpcionRespuesta>
-deactivate OpcionDAO
-GOR --> Pantalla : List<OpcionRespuestaListadoDTO>
+GOR -> ORDAO : buscarTodos()
+activate ORDAO
+ORDAO --> GOR : List<OpcionRespuesta>
+deactivate ORDAO
+GOR -> GOR : crearOpcionRespuestaListadoDTO(opcion)\n(por cada opción no eliminada)
+GOR --> ORC : List<OpcionRespuestaListadoDTO>
 deactivate GOR
+ORC --> Front : 200 List<OpcionRespuestaListadoDTO>
+deactivate ORC
 
-Pantalla --> Consultor : mostrar pantalla de alta
+' Selección de competencia
+Front -> FC : GET /api/factores?codigoCompetencia\nbuscarFactores(codigoCompetencia)
+activate FC
+FC -> GF : buscarFactores(filtros: FiltroFactorEntradaDTO)
+activate GF
+GF -> FactorDAO : buscarPorFiltros(codigoCompetencia, "")
+activate FactorDAO
+FactorDAO --> GF : List<Factor>
+deactivate FactorDAO
+GF -> GF : crearFactorListadoDTO(factor)\n(por cada factor)
+GF --> FC : List<FactorListadoDTO>
+deactivate GF
+FC --> Front : 200 List<FactorListadoDTO>
+deactivate FC
 
-note right of Pantalla
-Datos:
-- Competencia (lista de selección)
-- Factor (lista de selección)
-- Nombre de Pregunta
-- Pregunta
-- Descripción (opcional)
-- Opción de Respuesta (lista de selección)
+' Selección de opción de respuesta
+Front -> ORC : GET /api/opciones-respuesta/{nombre}\nobtenerDetalleOpcion(nombre)
+activate ORC
+ORC -> GOR : obtenerDetalleOpcion(nombre)
+activate GOR
+GOR -> ORDAO : buscarPorId(nombre)
+activate ORDAO
+ORDAO --> GOR : OpcionRespuesta
+deactivate ORDAO
+GOR -> GOR : crearOpcionRespuestaDetalleDTO(opcion)
+GOR -> OR : getItems()
+activate OR
+OR --> GOR : List<ItemOpcion>
+deactivate OR
+GOR --> ORC : OpcionRespuestaDetalleDTO
+deactivate GOR
+ORC --> Front : 200 OpcionRespuestaDetalleDTO
+deactivate ORC
 
-Botones:
-- Generar con IA
-- Aceptar
-- Cancelar
+note right of Front
+El Frontend muestra la grilla de ítems
+(orden, descripción, ponderación) y la suma.
+"Generar con IA" invoca CU033 (fuera de alcance).
 end note
 
-' =====================================================
-' PASO 2 - CARGA DE DATOS (se vuelve aquí ante errores,
-' después de Generar con IA o al cargar otra pregunta)
-' =====================================================
+' Paso 2: Aceptar
+Front -> PC : POST /api/preguntas\ncrearPregunta(datos: PreguntaEntradaDTO)
+activate PC
+PC -> GP : crearPregunta(datos: PreguntaEntradaDTO)
+activate GP
 
-loop hasta que el actor cancele o no desee cargar otra pregunta
+GP -> GP : validarDatos(datos) : List<String>
+GP -> GP : validarPonderaciones(ponderaciones) : List<String>
 
-    ' -------------------------------------------------
-    ' SELECCIÓN DE COMPETENCIA Y FACTOR (Correcciones N3 y N4)
-    ' -------------------------------------------------
+alt 2.A / 2.B - omisiones, longitudes o ponderaciones inválidas
 
-    Consultor -> Pantalla : seleccionarCompetencia(codigoCompetencia)
+    GP --> PC : MensajeSalidaDTO(ERROR, errores)
+    PC --> Front : 400 MensajeSalidaDTO
 
-    Pantalla -> GF : buscarFactores(filtros: FiltroFactorEntradaDTO)
-    activate GF
-    GF -> FactorDAO : buscarPorFiltros(codigoCompetencia, "")
-    activate FactorDAO
-    FactorDAO --> GF : List<Factor>
-    deactivate FactorDAO
-    GF --> Pantalla : List<FactorListadoDTO>
-    deactivate GF
-
-    Pantalla --> Consultor : mostrar factores de la competencia
-
-    Consultor -> Pantalla : seleccionarFactor(codigoFactor)
-
-    ' -------------------------------------------------
-    ' SELECCIÓN DE OPCIÓN DE RESPUESTA (Correcciones N3 y N4)
-    ' -------------------------------------------------
-
-    Consultor -> Pantalla : seleccionarOpcionRespuesta(nombreOpcion)
-
-    Pantalla -> GOR : obtenerDetalleOpcion(nombreOpcion)
-    activate GOR
-    GOR -> OpcionDAO : buscarPorId(nombreOpcion)
-    activate OpcionDAO
-    OpcionDAO --> GOR : OpcionRespuesta
-    deactivate OpcionDAO
-    GOR --> Pantalla : OpcionRespuestaDetalleDTO
-    deactivate GOR
-
-    note right of Pantalla
-    OpcionRespuestaDetalleDTO:
-    - nombre, descripcion
-    - items: List<ItemOpcionDTO> (orden, descripcion)
+    note right of Front
+    El Frontend muestra TODOS los errores en un
+    panel que no tapa campos ni botones, con
+    alerta auditiva, conservando los datos.
     end note
 
-    Pantalla --> Consultor : mostrar grilla de ítems
+else datos válidos
 
-    note right of Pantalla
-    Grilla ordenada por orden:
-    - Orden (solo lectura)
-    - Descripción (solo lectura)
-    - Ponderación (editable)
-    end note
+    GP -> PreguntaDAO : existeEnFactor(codigoFactor, nombre, enunciado)
+    activate PreguntaDAO
+    PreguntaDAO --> GP : boolean
+    deactivate PreguntaDAO
 
-    ' -------------------------------------------------
-    ' ACCIONES POSIBLES
-    ' -------------------------------------------------
+    alt 2.C - la pregunta ya existe en el factor
 
-    alt actor presiona Generar con IA
+        GP --> PC : MensajeSalidaDTO(ERROR, "La pregunta ya existe en el factor")
+        PC --> Front : 400 MensajeSalidaDTO
 
-        Consultor -> Pantalla : generarConIA()
+    else no existe
 
-        ref over Consultor, Pantalla, GestorPreguntas
-            CU033 - Generar pregunta con IA
-        end ref
+        GP -> GF : obtenerFactor(codigoFactor)
+        activate GF
+        GF -> FactorDAO : buscarPorId(codigoFactor)
+        activate FactorDAO
+        FactorDAO --> GF : Factor
+        deactivate FactorDAO
+        GF --> GP : Factor
+        deactivate GF
 
-        Pantalla --> Consultor : mostrar datos generados
+        GP -> GOR : obtenerOpcionRespuesta(nombreOpcionRespuesta)
+        activate GOR
+        GOR -> ORDAO : buscarPorId(nombre)
+        activate ORDAO
+        ORDAO --> GOR : OpcionRespuesta
+        deactivate ORDAO
+        GOR --> GP : OpcionRespuesta
+        deactivate GOR
 
-        note right of Pantalla
-        Según CU033 se vuelve al paso 2:
-        el consultor revisa los datos generados
-        y luego presiona Aceptar o Cancelar.
-        end note
+        create Preg
+        GP -> Preg : <<create>>\nPregunta(nombre, enunciado, descripcion, factor, opcionRespuesta)
 
-    else actor presiona Cancelar
+        loop por cada PonderacionItemEntradaDTO
+            GP -> OR : getItem(ordenItem)
+            activate OR
+            OR --> GP : ItemOpcion
+            deactivate OR
+            create PIP
+            GP -> PIP : <<create>>\nPreguntaItemPonderacion(pregunta, item, ponderacion)
+            GP -> Preg : agregarPonderacion(preguntaItemPonderacion)
+        end
 
-        Consultor -> Pantalla : cancelar()
-        Pantalla --> Consultor : cerrar pantalla
+        GP -> PreguntaDAO : guardar(pregunta)
+        activate PreguntaDAO
+        PreguntaDAO --> GP
+        deactivate PreguntaDAO
 
-        note over Consultor, Pantalla
-        Finaliza CU021 y retorna al CU020.
-        end note
+        GP --> PC : MensajeSalidaDTO(EXITO, "La Pregunta ... se ha creado\ncorrectamente. ¿Desea cargar otra?")
+        PC --> Front : 201 MensajeSalidaDTO
+        deactivate GP
+        deactivate PC
 
-    else actor completa datos y presiona Aceptar
-
-        Consultor -> Pantalla : aceptar()
-
-        Pantalla -> GestorPreguntas : crearPregunta(datos: PreguntaEntradaDTO)
-        activate GestorPreguntas
-
-        ' =============================================
-        ' VALIDACIONES (Corrección N5)
-        ' =============================================
-
-        GestorPreguntas -> GestorPreguntas : validarDatos(datos) : List<String>
-        GestorPreguntas -> GestorPreguntas : validarPonderaciones(datos.ponderaciones) : List<String>
-
-        note right of GestorPreguntas
-        Se acumulan todos los errores en una lista:
-        - validarDatos: obligatorios omitidos y
-          campos que superan la longitud máxima
-        - validarPonderaciones: valores negativos
-          o que no suman exactamente 10
-        end note
-
-        alt la lista de errores no está vacía
-
-            GestorPreguntas --> Pantalla : MensajeSalidaDTO(tipo = ERROR, errores)
-            Pantalla -> Pantalla : mostrarErrores(errores)
-            Pantalla -> Pantalla : emitirAlertaAuditiva()
-            Pantalla --> Consultor : errores de validación
-
-            note right of Pantalla
-            Se conservan los datos ingresados.
-            Se vuelve al paso 2.
+        alt el consultor elige SI
+            note right of Front
+            El Frontend limpia el formulario
+            y vuelve al paso 1.
             end note
-
-        else datos válidos
-
-            ' =========================================
-            ' VALIDAR EXISTENCIA DE PREGUNTA
-            ' =========================================
-
-            GestorPreguntas -> PreguntaDAO : existeEnFactor(codigoFactor, nombre, enunciado)
-            activate PreguntaDAO
-            PreguntaDAO --> GestorPreguntas : boolean
-            deactivate PreguntaDAO
-
-            alt la pregunta ya existe
-
-                GestorPreguntas --> Pantalla : MensajeSalidaDTO(tipo = ERROR,\n"La pregunta ya existe en el factor")
-                Pantalla -> Pantalla : mostrarErrores(errores)
-                Pantalla -> Pantalla : emitirAlertaAuditiva()
-                Pantalla --> Consultor : validación no superada
-
-                note right of Pantalla
-                La validación contempla tanto el
-                nombre como el contenido de la pregunta.
-                Se vuelve al paso 2.
-                end note
-
-            else la pregunta no existe
-
-                ' =====================================
-                ' OBTENER ENTIDADES ASOCIADAS (Correcciones N3 y N6)
-                ' =====================================
-
-                GestorPreguntas -> GF : obtenerFactor(codigoFactor)
-                activate GF
-                GF -> FactorDAO : buscarPorId(codigoFactor)
-                activate FactorDAO
-                FactorDAO --> GF : Factor
-                deactivate FactorDAO
-                GF --> GestorPreguntas : Factor
-                deactivate GF
-
-                GestorPreguntas -> GOR : obtenerOpcionRespuesta(nombreOpcion)
-                activate GOR
-                GOR -> OpcionDAO : buscarPorId(nombreOpcion)
-                activate OpcionDAO
-                OpcionDAO --> GOR : OpcionRespuesta
-                deactivate OpcionDAO
-                GOR --> GestorPreguntas : OpcionRespuesta
-                deactivate GOR
-
-                ' =====================================
-                ' CREACIÓN DE LA PREGUNTA (Corrección N6)
-                ' =====================================
-
-                create Pregunta
-                GestorPreguntas -> Pregunta : <<create>>\nPregunta(nombre, enunciado, descripcion,\nfactor, opcionRespuesta)
-
-                loop por cada PonderacionItemEntradaDTO de datos.ponderaciones
-
-                    GestorPreguntas -> Opcion : getItem(ordenItem)
-                    activate Opcion
-                    Opcion --> GestorPreguntas : ItemOpcion
-                    deactivate Opcion
-
-                    create Ponderacion
-                    GestorPreguntas -> Ponderacion : <<create>>\nPreguntaItemPonderacion(pregunta, item, ponderacion)
-
-                    GestorPreguntas -> Pregunta : agregarPonderacion(preguntaItemPonderacion)
-
-                end
-
-                ' =====================================
-                ' PERSISTENCIA
-                ' =====================================
-
-                GestorPreguntas -> PreguntaDAO : guardar(pregunta)
-                activate PreguntaDAO
-                PreguntaDAO --> GestorPreguntas : void
-                deactivate PreguntaDAO
-
-                GestorPreguntas --> Pantalla : MensajeSalidaDTO(tipo = EXITO, descripcion)
-                deactivate GestorPreguntas
-
-                Pantalla --> Consultor : "La Pregunta " + nombrePregunta +\n" se ha creado correctamente.\n¿Desea cargar otra?"
-
-                ' =====================================
-                ' CARGAR OTRA PREGUNTA
-                ' =====================================
-
-                alt actor selecciona SI
-
-                    Consultor -> Pantalla : seleccionarSI()
-                    Pantalla -> Pantalla : limpiarFormulario()
-                    Pantalla --> Consultor : mostrar pantalla de alta vacía
-
-                    note right of Pantalla
-                    Se vuelve al paso 2.
-                    end note
-
-                else actor selecciona NO
-
-                    Consultor -> Pantalla : seleccionarNO()
-                    Pantalla --> Consultor : cerrar pantalla
-
-                end
-            end
+        else el consultor elige NO
+            note right of Front
+            Fin del CU: vuelve a CU020.
+            end note
         end
     end
 end
-
-deactivate Pantalla
 
 @enduml

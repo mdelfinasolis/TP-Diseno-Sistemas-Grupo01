@@ -1,6 +1,14 @@
-﻿codigo_fuente/target/
+# Backend (Maven)
+codigo_fuente/backend/target/
 *.class
 *.log
+
+# Frontend (Next.js)
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
 .idea/
 .vscode/
 Thumbs.db

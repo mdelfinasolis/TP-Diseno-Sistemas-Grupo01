@@ -11,8 +11,12 @@ TP de Diseño de Sistemas (UTN-FRSF). Implementa:
 
 CU022, CU023 y CU033 (Generar con IA) se muestran como pantallas "en construcción".
 
-Tecnología (diagrama de despliegue): Java 21, Spring Boot 3 empaquetado como `gestion-evaluaciones.war`
-(Tomcat 10), Thymeleaf, JPA/Hibernate, PostgreSQL 16 y configuración en `application.yml`.
+Arquitectura (diagrama de despliegue): **frontend y backend totalmente separados**.
+
+- `backend/`: API REST en Java 21 + Spring Boot 3, empaquetada como `gestion-evaluaciones.war` (Tomcat 10),
+  JPA/Hibernate, PostgreSQL 16 y configuración en `application.yml`. No genera HTML: solo recibe y devuelve JSON.
+- `frontend/`: aplicación Next.js (React + TypeScript) que corre sobre Node.js. Muestra las pantallas y consume la
+  API; reenvía las rutas `/api/**` al backend (`next.config.mjs`), de modo que la cookie de sesión queda en el mismo origen.
 
 ---
 
@@ -21,6 +25,7 @@ Tecnología (diagrama de despliegue): Java 21, Spring Boot 3 empaquetado como `g
 | Herramienta | Versión |
 |---|---|
 | JDK | 21 o superior (`java -version`) |
+| Node.js | 20 o superior (`node -v`), para el frontend |
 | Docker Desktop | Para la base PostgreSQL 16 (recomendado). Alternativa: PostgreSQL 16 instalado |
 | Maven | No hace falta instalarlo: el proyecto incluye Maven Wrapper (`mvnw` / `mvnw.cmd`), que lo descarga la primera vez |
 
@@ -37,7 +42,7 @@ usuario `postgres`, contraseña `postgres`, publicado en el **puerto 5434** de l
 (el 5432 queda libre para un PostgreSQL instalado y el 5433 lo usa otro contenedor).
 
 1. Iniciar Docker Desktop y esperar a que diga *Engine running*.
-2. Desde la carpeta `codigo_fuente/`, levantar la base:
+2. Desde la carpeta `codigo_fuente/backend/`, levantar la base:
 
    ```bat
    docker compose up -d
@@ -106,7 +111,11 @@ Los parámetros que no figuran en el diseño de pantallas están en `application
 
 ## 4. Ejecutar
 
-Desde la carpeta `codigo_fuente/`:
+Se levantan **dos procesos**: el backend (API REST, puerto 8080) y el frontend (Node.js, puerto 3000).
+
+### 4.1 Backend (API REST)
+
+Desde la carpeta `codigo_fuente/backend/`:
 
 ```bat
 mvnw.cmd spring-boot:run        (Windows)
@@ -120,7 +129,19 @@ Tomcat started on port 8080 (http) with context path '/'
 Started GestionEvaluacionesApplication in ... seconds
 ```
 
-Abrir **http://localhost:8080** → pantalla inicial (CU001) con dos opciones:
+### 4.2 Frontend (Next.js)
+
+Desde la carpeta `codigo_fuente/frontend/`:
+
+```bat
+npm install
+npm run dev
+```
+
+Si el backend no está en `http://localhost:8080`, indicar su dirección con la variable de entorno `API_URL`
+(por ejemplo `set API_URL=http://servidor:8080`). Para producción: `npm run build` y `npm start`.
+
+Abrir **http://localhost:3000** → pantalla inicial (CU001) con dos opciones:
 
 - **Ingresar como usuario consultor**: usuario y contraseña, validados contra el LDAP (ver abajo). Lleva al menú
   (`/menu`) con *Gestionar Preguntas*, *Evaluar Candidatos* y *Emitir Orden de Mérito*. Arriba a la derecha se ve
@@ -129,7 +150,7 @@ Abrir **http://localhost:8080** → pantalla inicial (CU001) con dos opciones:
 
 ### Usuarios de prueba del LDAP (consultores)
 
-El LDAP de la organización (diagrama de despliegue) se simula con un servidor LDAP embebido de Spring Boot que se
+El LDAP de la organización (diagrama de despliegue) se simula con un servidor LDAP embebido de Spring Boot (en el backend) que se
 carga desde `src/main/resources/ldap/consultores.ldif` y escucha en el puerto 8389. No hay usuarios fijos en el código.
 
 | Usuario | Contraseña | Nombre |
@@ -159,14 +180,36 @@ docker exec gestion-evaluaciones-db psql -U postgres -d gestion_evaluaciones -c 
 > `-Duser.timezone=America/Argentina/Buenos_Aires`. Si se ejecuta desde un IDE, agregar ese mismo parámetro
 > en las *VM options* de la configuración de ejecución.
 
+### Endpoints de la API REST (un controller por entidad)
+
+Todos responden JSON. Salvo los marcados como libres, exigen la sesión de consultor (`InterceptorSesionConsultor`
+devuelve 401). Los errores se devuelven como `MensajeSalidaDTO` (400 datos inválidos, 401 no autenticado, 409 conflicto).
+
+| Controller | Método y ruta | CU |
+|---|---|---|
+| ConsultorController | `POST /api/consultores/sesion` (libre), `GET` y `DELETE /api/consultores/sesion` | CU001 |
+| CandidatoController | `POST /api/candidatos/autenticacion` (libre) | CU001 3.A |
+| CandidatoController | `GET /api/candidatos?apellido&nombre&nroCandidato` | CU025 |
+| CompetenciaController | `GET /api/competencias` | CU020, CU021 |
+| FactorController | `GET /api/factores?codigoCompetencia` | CU020, CU021 |
+| OpcionRespuestaController | `GET /api/opciones-respuesta`, `GET /api/opciones-respuesta/{nombre}` | CU021 |
+| PreguntaController | `GET /api/preguntas?codigoCompetencia&codigoFactor&nombre`, `POST /api/preguntas` | CU020, CU021 |
+| PuestoController | `GET /api/puestos?codigo&nombre&empresa`, `GET /api/puestos/{codigo}/competencias` | CU025, CU028 |
+| EmpresaController | `GET /api/empresas` | CU028 |
+| CuestionarioController | `GET /api/cuestionarios/activos?nrosCandidatos`, `POST /api/cuestionarios/claves` | CU025 |
+| EvaluacionController | `POST /api/evaluaciones`, `GET /api/evaluaciones/{id}/exportacion?nombreArchivo` | CU025 |
+| CuestionarioController | `POST /api/cuestionarios/ingreso`, `GET /api/cuestionarios/en-curso/instrucciones`, `POST /api/cuestionarios/en-curso/inicio`, `GET` y `POST /api/cuestionarios/en-curso/bloque`, `DELETE /api/cuestionarios/en-curso` (libres: usan la sesión del candidato) | CU026 |
+| EvaluacionController | `GET /api/evaluaciones/puestos?codigo&nombre&empresa`, `GET /api/evaluaciones?codigoPuesto`, `POST /api/evaluaciones/orden-merito` | CU028 |
+
 ### Desplegar el .war en Tomcat 10
 
 ```bat
 mvnw.cmd clean package
 ```
 
-Genera `target/gestion-evaluaciones.war`. Copiarlo a `webapps/` de Tomcat 10; la aplicación queda en
-`http://localhost:8080/gestion-evaluaciones/`. Por lo explicado arriba sobre la zona horaria, iniciar Tomcat con
+Genera `target/gestion-evaluaciones.war`. Copiarlo a `webapps/` de Tomcat 10; la API queda en
+`http://localhost:8080/gestion-evaluaciones/api/...` y el frontend se inicia con
+`API_URL=http://localhost:8080/gestion-evaluaciones`. Por lo explicado arriba sobre la zona horaria, iniciar Tomcat con
 `set CATALINA_OPTS=-Duser.timezone=America/Argentina/Buenos_Aires` (Windows) o
 `export CATALINA_OPTS=-Duser.timezone=America/Argentina/Buenos_Aires` (Linux / macOS).
 
@@ -177,9 +220,9 @@ mvnw.cmd test
 ```
 
 Usan una base H2 en memoria (modo PostgreSQL) con el mismo esquema y los mismos datos de prueba, y el LDAP
-embebido en un puerto libre; no necesitan PostgreSQL. Cubren los gestores de los seis CU y recorren sus pantallas,
-incluidos los flujos alternativos. Las pruebas de las pantallas del consultor corren con una sesión de consultor
-iniciada; `AutenticacionTest` prueba CU001 y el control de acceso sin sesión.
+embebido en un puerto libre; no necesitan PostgreSQL. Cubren los gestores de los seis CU, incluidos los flujos
+alternativos, y la API REST: `ApiConsultorTest` (sesión del consultor, endpoints protegidos, 401 sin sesión) y
+`ApiCandidatoTest` (ingreso del candidato de CU001 3.A y su paso a CU026).
 Los tests de CU001, CU021, CU025 y CU026 se revierten al terminar (`@Transactional`), así que no se afectan entre sí.
 
 ---
@@ -254,47 +297,64 @@ Con PROGRAMADOR se puede elegir la evaluación 1, la 2 o *Seleccionar todas*.
 ## 6. Organización del código
 
 ```
-src/main/java/ar/edu/utn/frsf/gestionevaluaciones/
-├── boundary/   Pantallas (controllers): PantallaAutenticacion, PantallaMenuPrincipal, PantallaGestionPreguntas,
-│               PantallaAltaPregunta, PantallaEvaluarCandidatos, PantallaCompletarCuestionario, PantallaOrdenMerito;
-│               InterceptorSesionConsultor y ConfiguracionWeb (control de sesión del consultor)
-├── control/    Gestores (@Service): GestorAutenticacion, GestorPreguntas, GestorCompetencias, GestorFactores,
-│               GestorOpcionesRespuesta, GestorCandidatos, GestorEvaluaciones, GestorCuestionarios, GestorPuestos,
-│               GestorEmpresas, GestorReportes
+backend/src/main/java/ar/edu/utn/frsf/gestionevaluaciones/
+├── controller/ Un controller REST por entidad: ConsultorController, CandidatoController, CompetenciaController,
+│               FactorController, OpcionRespuestaController, PreguntaController, EmpresaController,
+│               PuestoController, EvaluacionController, CuestionarioController.
+│               Infraestructura: ConfiguracionWeb (CORS e interceptor), InterceptorSesionConsultor,
+│               ManejadorErrores, ConversionMayusculas, GeneradorArchivoExcel
+├── gestor/     Un gestor por entidad (@Service) con TODA la lógica de negocio y los métodos crear...DTO:
+│               GestorConsultores, GestorCandidatos, GestorCompetencias, GestorFactores, GestorOpcionesRespuesta,
+│               GestorPreguntas, GestorEmpresas, GestorPuestos, GestorEvaluaciones, GestorCuestionarios
 ├── entity/     Modelo de dominio (JPA); Consultor no se persiste (sus datos vienen del LDAP)
 ├── interfaces/ IAutenticable (la implementa Candidato)
 ├── dto/        entrada/, salida/ y excel/
 └── dao/        IDAO<T, ID> y un DAO por entidad, implementado con EntityManager
-src/main/resources/
-├── boundary/templates/   Templates Thymeleaf de las pantallas
-├── static/               CSS y JS de las pantallas
+backend/src/main/resources/
 ├── ldap/consultores.ldif Consultores de prueba del LDAP embebido
 ├── esquema_gestion_evaluaciones.sql
 └── data.sql
+
+frontend/
+├── app/        Una página por pantalla: / (CU001), menu, preguntas, preguntas/alta (CU021), evaluar (CU025),
+│               cuestionario (CU026), orden-merito (CU028), en-construccion (CU022, CU023, CU033)
+├── components/ Componentes comunes (marco de pantalla, mensajes, formulario de pregunta, íconos)
+└── lib/        api.ts (llamadas a la API), tipos.ts (DTOs en TypeScript), useSesion.ts, alerta.ts
 ```
 
 ### Criterios aplicados
 
+- **Frontend separado del backend.** El backend no tiene pantallas ni templates: es una API REST. Toda la
+  presentación está en el frontend Next.js, que solo conoce los DTOs (JSON) que devuelve la API.
+- **Un controller por entidad.** Cada controller atiende las peticiones de su entidad y delega en el gestor de esa
+  entidad; no contiene lógica de negocio (solo HTTP: parámetros, códigos de estado y sesión).
+- **Sin gestores de caso de uso.** Se eliminaron `GestorAutenticacion` (repartido entre `GestorConsultores` y
+  `GestorCandidatos`) y `GestorReportes` (su lógica pasó a `GestorEvaluaciones`): ninguno de esos CU tiene una
+  lógica tan compleja que justifique un gestor propio. La lógica de las pantallas (orquestación de CU025 y CU026)
+  también se movió a los gestores de entidad, por ejemplo `GestorCuestionarios.responderBloque`.
+- **Los gestores crean los DTOs.** Cada gestor tiene métodos `crear...DTO(entidad)` (`crearPreguntaListadoDTO`,
+  `crearCandidatoEvaluadoDTO`, `crearOrdenMeritoDTO`, etc.); los controllers nunca reciben ni devuelven entidades.
 - Los nombres de clases, métodos, parámetros y DTOs son los del diagrama de clases. Cada mensaje de los
-  diagramas de secuencia (CU001, CU020, CU021, CU025, CU026 y CU028) tiene su método con el mismo nombre.
+  diagramas de secuencia (CU001, CU020, CU021, CU025, CU026 y CU028) tiene su método con el mismo nombre; los
+  diagramas muestran Frontend → Controller → Gestor → DAO / Entidad.
 - Un gestor solo usa su propio DAO; con las demás entidades se comunica a través del gestor correspondiente.
-  `GestorReportes` no usa ningún DAO.
-- Las pantallas solo reciben y envían DTOs (`spring.jpa.open-in-view: false` impide que una entidad llegue a la vista).
-- Los datos literales se convierten a mayúsculas en el servidor (`@InitBinder` de cada pantalla) y se muestran en mayúsculas.
-- Enter sobre un campo equivale a presionar el botón principal de la pantalla; Shift+Tab retrocede un campo
-  (el orden de tabulación es el de la columna *Tab* del diseño).
+- `spring.jpa.open-in-view: false`: ninguna entidad sale de la capa de negocio.
+- Los datos literales se convierten a mayúsculas en el servidor (`ConversionMayusculas`, salvo la contraseña) y se
+  muestran en mayúsculas.
+- Enter sobre un campo equivale a presionar el botón principal de la pantalla.
 - La impresión del orden de mérito se hace desde el navegador (`window.print()`), con una hoja de estilos de impresión.
 - Puntaje del orden de mérito = suma de los `ResultadoCompetencia` de las competencias del puesto. Un
   candidato cumple los mínimos si tiene resultado en todas las competencias del puesto y en cada una
   alcanza la ponderación mínima.
 - CU001: el consultor se valida contra el LDAP; el candidato, por documento y por `Candidato.validarCredenciales`
-  (vía `IAutenticable`), que busca entre sus cuestionarios uno ACTIVO o EN_PROCESO con esa clave. Luego CU026 vuelve
-  a validar con el mismo criterio y mensaje, y recién ahí registra el acceso. A CU026 solo se llega desde CU001.
+  (vía `IAutenticable`). Los datos del candidato quedan en la sesión HTTP y `POST /api/cuestionarios/ingreso` los usa:
+  a CU026 solo se llega desde CU001.
 - La "alerta auditiva" de los diagramas es un sonido corto generado en el navegador (Web Audio).
-- CU025: el Excel (.xls) se arma en la pantalla a partir de `ExportacionCandidatosExcelDTO` y se descarga desde el
-  navegador; eso reemplaza la selección de carpeta destino.
-- CU026: la clave se ingresa con asteriscos; la cuenta regresiva usa `segundosRestantes`. Las preguntas se asignan
-  al azar al aceptar las instrucciones (2 por factor con al menos 2 preguntas) y quedan guardadas, así que el
-  cuestionario se retoma idéntico. Puntajes: factor = suma de ponderaciones / 2; competencia = promedio de sus factores.
+- CU025: el estado del wizard (candidatos elegidos, puesto, claves) vive en el frontend; al registrar la evaluación
+  el backend vuelve a verificar los cuestionarios activos y que las claves sigan libres. El .xls lo genera el backend
+  (`GeneradorArchivoExcel`) y el navegador lo descarga.
+- CU026: la cuenta regresiva usa `segundosRestantes`. Las preguntas se asignan al azar al aceptar las instrucciones
+  (2 por factor con al menos 2 preguntas) y quedan guardadas, así que el cuestionario se retoma idéntico.
+  Puntajes: factor = suma de ponderaciones / 2; competencia = promedio de sus factores.
 - No se implementa CU032 (finalizar cuestionarios vencidos): un cuestionario ACTIVO vencido sigue contando como
   activo para CU025 hasta que el candidato intenta ingresar.

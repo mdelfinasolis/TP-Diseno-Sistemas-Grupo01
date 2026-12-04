@@ -1,5 +1,5 @@
 @startuml
-title Entrega 6 - Diagrama de Despliegue
+title Diagrama de Despliegue - Frontend (Node.js) separado del Backend (API REST)
 
 skinparam shadowing false
 
@@ -19,9 +19,15 @@ node "PC / Dispositivo del Candidato" <<device>> as PCCandidato {
 ' SERVIDOR DE APLICACIONES
 ' =====================================================
 
-node "Servidor de aplicaciones" <<device>> as AppServer {
+node "Servidor web (Frontend)" <<device>> as WebServer {
+    node "Node.js 20" <<executionEnvironment>> as RuntimeFront {
+        artifact "frontend Next.js (build de producción)" as FrontArtifact
+    }
+}
+
+node "Servidor de aplicaciones (Backend)" <<device>> as AppServer {
     node "Tomcat 10 / JVM 21" <<executionEnvironment>> as RuntimeApp {
-        artifact "gestion-evaluaciones.war" as AppArtifact
+        artifact "gestion-evaluaciones.war (API REST Spring Boot)" as AppArtifact
         artifact "application.yml" as ConfigArtifact
     }
 }
@@ -52,8 +58,16 @@ node "Impresora" <<device>> as Impresora
 ' CAMINOS DE COMUNICACIÓN
 ' =====================================================
 
-PCConsultor "1..*" -- "1" AppServer : <<HTTPS>>
-PCCandidato "1..*" -- "1" AppServer : <<HTTPS>>
+PCConsultor "1..*" -- "1" WebServer : <<HTTPS>>
+PCCandidato "1..*" -- "1" WebServer : <<HTTPS>>
+WebServer "1" -- "1" AppServer : <<HTTPS / REST JSON>>\n/api/**
+
+note right of WebServer
+El navegador descarga las páginas del Frontend
+y éste reenvía las peticiones /api/** al
+Backend. El Backend no genera HTML:
+solo expone la API REST (JSON).
+end note
 
 AppServer "1" -- "1" DBServer : <<JDBC>>
 AppServer "1" -- "1" LDAP : <<LDAP / LDAPS>>
@@ -63,8 +77,8 @@ SistemaCV "1" -- "1..*" PCConsultor : <<exportación de archivo CSV>>
 
 note bottom of PCConsultor
 El Consultor obtiene el CSV del Sistema de Gestión
-de Candidatos y CV y lo sube al Servidor de
-aplicaciones por HTTPS (CU de importación).
+de Candidatos y CV y lo sube a través del Frontend,
+que lo envía a la API REST (CU de importación).
 La impresión de reportes se hace desde el
 navegador del Consultor.
 end note

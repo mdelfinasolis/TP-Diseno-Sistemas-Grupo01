@@ -1,292 +1,253 @@
 @startuml
-title Entrega 6 - Diagrama de Secuencia CU028 - Emitir Orden de Mérito
+title CU028 - Emitir Orden de Mérito
 
 autonumber
 
-actor Consultor
-boundary "PantallaOrdenMerito" as Pantalla
-control "GestorReportes" as GestorReportes
+participant "Frontend\n(Next.js)" as Front
+boundary "PuestoController" as PC
+boundary "EmpresaController" as EmpC
+boundary "EvaluacionController" as EC
 control "GestorPuestos" as GP
+control "GestorEmpresas" as GEmp
 control "GestorEvaluaciones" as GE
 control "GestorCuestionarios" as GCu
-control "GestorEmpresas" as GEmp
-
-database "EmpresaDAO" as EmpresaDAO
 database "PuestoDAO" as PuestoDAO
+database "EmpresaDAO" as EmpresaDAO
 database "EvaluacionDAO" as EvaluacionDAO
 database "CuestionarioDAO" as CuestionarioDAO
-
 entity "Puesto" as Puesto
 entity "Evaluacion" as Ev
 entity "Cuestionario" as Cu
 entity "DetalleCuestionario" as Det
 
-' =====================================================
-' BÚSQUEDA DEL PUESTO
-' =====================================================
+note over Front
+Requiere la sesión de consultor (CU001).
+end note
 
-Consultor -> Pantalla : seleccionarOpcionOrdenMerito()
-activate Pantalla
+' =========================================================
+' LISTAS DESPLEGABLES DE LOS FILTROS
+' =========================================================
 
-' Carga de las listas desplegables de los filtros
-Pantalla -> GP : listarPuestos()
+Front -> PC : GET /api/puestos\nbuscarPuestos()
+activate PC
+PC -> GP : buscarPuestos(filtros: FiltroPuestoEntradaDTO vacío)
 activate GP
-GP -> PuestoDAO : buscarTodos()
+GP -> PuestoDAO : buscarPorFiltros(null, null, null)
 activate PuestoDAO
 PuestoDAO --> GP : List<Puesto>
 deactivate PuestoDAO
-GP --> Pantalla : List<PuestoListadoDTO>
+GP -> GP : crearPuestoListadoDTO(puesto)\n(por cada puesto)
+GP --> PC : List<PuestoListadoDTO>
 deactivate GP
+PC --> Front : 200 List<PuestoListadoDTO>
+deactivate PC
 
-Pantalla -> GEmp : listarEmpresas()
+Front -> EmpC : GET /api/empresas\nlistarEmpresas()
+activate EmpC
+EmpC -> GEmp : listarEmpresas()
 activate GEmp
 GEmp -> EmpresaDAO : buscarTodos()
 activate EmpresaDAO
 EmpresaDAO --> GEmp : List<Empresa>
 deactivate EmpresaDAO
-GEmp --> Pantalla : List<EmpresaListadoDTO>
+GEmp -> GEmp : crearEmpresaListadoDTO(empresa)\n(por cada empresa)
+GEmp --> EmpC : List<EmpresaListadoDTO>
 deactivate GEmp
+EmpC --> Front : 200 List<EmpresaListadoDTO>
+deactivate EmpC
 
-Pantalla --> Consultor : filtros: Código, Nombre del Puesto (lista), Empresa (lista)
+alt el consultor presiona Cancelar
+    note right of Front
+    Fin del CU: el Frontend vuelve al menú.
+    end note
+else el consultor busca puestos
 
-alt actor presiona Cancelar
+    ' =====================================================
+    ' BÚSQUEDA DE PUESTOS
+    ' =====================================================
 
-    Consultor -> Pantalla : cancelar()
-    Pantalla --> Consultor : fin del CU
-
-else actor busca puestos
-
-    Consultor -> Pantalla : ingresarFiltros(filtros)
-    Consultor -> Pantalla : buscar()
-
-    Pantalla -> GestorReportes : buscarPuestosOrdenMerito(\nfiltros: FiltroFuncionEntradaDTO)
-    activate GestorReportes
-
-    GestorReportes -> GP : buscarPuestos(filtros: FiltroPuestoEntradaDTO)
+    Front -> EC : GET /api/evaluaciones/puestos?codigo&nombre&empresa\nbuscarPuestosOrdenMerito(filtros)
+    activate EC
+    EC -> GE : buscarPuestosOrdenMerito(filtros: FiltroPuestoEntradaDTO)
+    activate GE
+    GE -> GP : buscarPuestos(filtros)
     activate GP
     GP -> PuestoDAO : buscarPorFiltros(codigo, nombre, empresa)
     activate PuestoDAO
     PuestoDAO --> GP : List<Puesto>
     deactivate PuestoDAO
-    GP --> GestorReportes : List<PuestoListadoDTO>
+    GP --> GE : List<PuestoListadoDTO>
     deactivate GP
 
-    loop por cada puesto encontrado
-
-        GestorReportes -> GE : buscarPorPuesto(codigoPuesto)
-        activate GE
+    loop por cada puesto
+        GE -> GE : buscarPorPuesto(codigoPuesto)
         GE -> EvaluacionDAO : buscarPorPuesto(codigoPuesto)
         activate EvaluacionDAO
         EvaluacionDAO --> GE : List<Evaluacion>
         deactivate EvaluacionDAO
-        GE --> GestorReportes : List<Evaluacion>
-        deactivate GE
-
         loop por cada evaluación
-            GestorReportes -> GCu : buscarPorEvaluacion(idEvaluacion)
+            GE -> GCu : buscarPorEvaluacion(idEvaluacion)
             activate GCu
             GCu -> CuestionarioDAO : buscarPorEvaluacion(idEvaluacion)
             activate CuestionarioDAO
             CuestionarioDAO --> GCu : List<Cuestionario>
             deactivate CuestionarioDAO
-            GCu --> GestorReportes : List<Cuestionario>
+            GCu --> GE : List<Cuestionario>
             deactivate GCu
+            note right of GE
+            Cuenta candidatos distintos y
+            cuestionarios en estado COMPLETO.
+            end note
         end
-
-        note right of GestorReportes
-        Con los cuestionarios se calculan
-        cantidadCandidatos y evaluacionesCompletas
-        (estado COMPLETO en DetalleCuestionario).
-        end note
-
+        GE -> GE : crearPuestoOrdenMeritoDTO(puesto,\ncantidadCandidatos, evaluacionesCompletas)
     end
+    GE --> EC : List<PuestoOrdenMeritoDTO>
+    deactivate GE
+    EC --> Front : 200 List<PuestoOrdenMeritoDTO>
+    deactivate EC
 
-    GestorReportes --> Pantalla : List<PuestoOrdenMeritoDTO>
-    deactivate GestorReportes
-
-    Pantalla --> Consultor : grilla de puestos
-
-    note right of Pantalla
-    Grilla:
-    - Código
-    - Nombre del puesto
-    - Empresa
-    - Candidatos
-    - Evaluaciones completas
+    note right of Front
+    El Frontend muestra la grilla de puestos
+    (código, nombre, empresa, candidatos,
+    evaluaciones completas).
     end note
 
-    ' =================================================
-    ' SELECCIÓN DEL PUESTO
-    ' =================================================
+    ' =====================================================
+    ' EVALUACIONES DEL PUESTO SELECCIONADO
+    ' =====================================================
 
-    Consultor -> Pantalla : emitirOrdenMerito(codigoPuesto)
-
-    Pantalla -> GestorReportes : listarEvaluacionesPuesto(codigoPuesto)
-    activate GestorReportes
-
-    GestorReportes -> GE : buscarPorPuesto(codigoPuesto)
+    Front -> EC : GET /api/evaluaciones?codigoPuesto\nlistarEvaluacionesPuesto(codigoPuesto)
+    activate EC
+    EC -> GE : listarEvaluacionesPuesto(codigoPuesto)
     activate GE
     GE -> EvaluacionDAO : buscarPorPuesto(codigoPuesto)
     activate EvaluacionDAO
     EvaluacionDAO --> GE : List<Evaluacion>
     deactivate EvaluacionDAO
-    GE --> GestorReportes : List<Evaluacion>
-    deactivate GE
-
     loop por cada evaluación
-        GestorReportes -> Ev : getCantidadCandidatos()
+        GE -> GE : crearEvaluacionListadoDTO(evaluacion)
+        GE -> Ev : getCantidadCandidatos()
         activate Ev
-        Ev --> GestorReportes : int
+        Ev --> GE : int
         deactivate Ev
     end
+    GE --> EC : List<EvaluacionListadoDTO>
+    deactivate GE
+    EC --> Front : 200 List<EvaluacionListadoDTO>
+    deactivate EC
 
-    note right of GestorReportes
-    La cantidad de candidatos sale de la
-    composición Evaluacion *-- Cuestionario.
-    end note
+    alt 6.A - la lista está vacía
+        note right of Front
+        El Frontend muestra "El puesto seleccionado
+        no posee evaluaciones." y vuelve a la
+        grilla de puestos.
+        end note
+    else el puesto tiene evaluaciones
 
-    GestorReportes --> Pantalla : List<EvaluacionListadoDTO>
-    deactivate GestorReportes
+        note right of Front
+        El consultor elige una o más evaluaciones
+        (o la opción TODAS) y presiona Emitir.
+        end note
 
-    alt la lista de evaluaciones está vacía
+        ' =================================================
+        ' EMITIR ORDEN DE MÉRITO
+        ' =================================================
 
-        Pantalla -> Pantalla : mostrarMensaje("El puesto seleccionado no posee evaluaciones.")
-        Pantalla --> Consultor : vuelve a la grilla de puestos
+        Front -> EC : POST /api/evaluaciones/orden-merito\nemitirOrdenMerito(datos: OrdenMeritoEntradaDTO)
+        activate EC
+        EC -> GE : emitirOrdenMerito(datos: OrdenMeritoEntradaDTO)
+        activate GE
 
-    else el puesto posee evaluaciones
-
-        Pantalla --> Consultor : evaluaciones del puesto + opción TODAS
-
-        Consultor -> Pantalla : seleccionarEvaluaciones()
-
-        ' =============================================
-        ' EMISIÓN
-        ' =============================================
-
-        Pantalla -> GestorReportes : emitirOrdenMerito(datos: OrdenMeritoEntradaDTO)
-        activate GestorReportes
-
-        GestorReportes -> GP : obtenerPuesto(codigoPuesto)
+        GE -> GP : obtenerPuesto(codigoPuesto)
         activate GP
         GP -> PuestoDAO : buscarPorId(codigoPuesto)
         activate PuestoDAO
         PuestoDAO --> GP : Puesto
         deactivate PuestoDAO
-        GP --> GestorReportes : Puesto
+        GP --> GE : Puesto
         deactivate GP
 
-        GestorReportes -> Puesto : getCompetencias()
+        GE -> Puesto : getCompetencias()
         activate Puesto
-        Puesto --> GestorReportes : List<PuestoCompetencia>
+        Puesto --> GE : List<PuestoCompetencia>
         deactivate Puesto
-
-        note right of GestorReportes
-        De PuestoCompetencia se obtienen
-        las ponderaciones mínimas exigidas
-        para cada competencia.
+        note right of GE
+        Se arma el mapa competencia ->
+        ponderación mínima exigida.
         end note
 
-        alt datos.todasLasEvaluaciones = true
-
-            GestorReportes -> GE : buscarPorPuesto(codigoPuesto)
-            activate GE
+        opt opción TODAS
             GE -> EvaluacionDAO : buscarPorPuesto(codigoPuesto)
             activate EvaluacionDAO
             EvaluacionDAO --> GE : List<Evaluacion>
             deactivate EvaluacionDAO
-            GE --> GestorReportes : List<Evaluacion>
-            deactivate GE
-
-        else se seleccionaron evaluaciones específicas
-
-            note right of GestorReportes
-            Se utilizan los idsEvaluaciones
-            indicados en OrdenMeritoEntradaDTO.
-            end note
-
         end
 
-        loop por cada evaluación seleccionada
+        alt no se seleccionó ninguna evaluación
+            GE --> EC : IllegalArgumentException
+            EC --> Front : 400 MensajeSalidaDTO("Debe seleccionar\nal menos una evaluación.")
+        else hay evaluaciones seleccionadas
+            loop por cada evaluación seleccionada
+                GE -> GCu : buscarPorEvaluacion(idEvaluacion)
+                activate GCu
+                GCu -> CuestionarioDAO : buscarPorEvaluacion(idEvaluacion)
+                activate CuestionarioDAO
+                CuestionarioDAO --> GCu : List<Cuestionario>
+                deactivate CuestionarioDAO
+                GCu --> GE : List<Cuestionario>
+                deactivate GCu
 
-            GestorReportes -> GCu : buscarPorEvaluacion(idEvaluacion)
-            activate GCu
-            GCu -> CuestionarioDAO : buscarPorEvaluacion(idEvaluacion)
-            activate CuestionarioDAO
-            CuestionarioDAO --> GCu : List<Cuestionario>
-            deactivate CuestionarioDAO
-            GCu --> GestorReportes : List<Cuestionario>
-            deactivate GCu
-
-            loop por cada cuestionario
-
-                GestorReportes -> Cu : getCandidato()
-                activate Cu
-                Cu --> GestorReportes : Candidato
-                deactivate Cu
-
-                GestorReportes -> Cu : getDetalle()
-                activate Cu
-                Cu --> GestorReportes : DetalleCuestionario
-                deactivate Cu
-
-                GestorReportes -> Det : getEstado()
-                activate Det
-                Det --> GestorReportes : ESTADOCUESTIONARIO
-                deactivate Det
-
-                opt estado = COMPLETO
-                    GestorReportes -> Cu : getResultadosCompetencia()
+                loop por cada cuestionario
+                    GE -> GE : crearCandidatoOrdenMeritoDTO(cuestionario, minimos)
+                    GE -> Cu : getCandidato()
                     activate Cu
-                    Cu --> GestorReportes : List<ResultadoCompetencia>
+                    Cu --> GE : Candidato
                     deactivate Cu
+                    GE -> Cu : getDetalle()
+                    activate Cu
+                    Cu --> GE : DetalleCuestionario
+                    deactivate Cu
+                    GE -> Det : getEstado()
+                    activate Det
+                    Det --> GE : ESTADOCUESTIONARIO
+                    deactivate Det
+                    opt estado = COMPLETO
+                        GE -> Cu : getResultadosCompetencia()
+                        activate Cu
+                        Cu --> GE : List<ResultadoCompetencia>
+                        deactivate Cu
+                        GE -> GE : calcularPuntaje(resultados, minimos)
+                        GE -> GE : cumpleTodosLosMinimos(resultados, minimos)
+                    end
                 end
+            end
 
+            GE -> GE : ordenar con comparadorOrdenMerito()
+            note right of GE
+            1) COMPLETO que cumple TODOS los mínimos,
+               por puntaje descendente (orden de mérito).
+            2) COMPLETO que no cumple algún mínimo.
+            3) Otros estados, agrupados por estado.
+            Desempate: apellido y nombre.
+            Solo los COMPLETO muestran puntaje.
+            end note
+
+            GE -> GE : crearOrdenMeritoDTO(puesto, candidatos)
+            GE --> EC : OrdenMeritoDTO
+            deactivate GE
+            EC --> Front : 200 OrdenMeritoDTO
+            deactivate EC
+
+            opt el consultor presiona Imprimir
+                note right of Front
+                La impresión la resuelve el navegador
+                del consultor con el OrdenMeritoDTO ya
+                recibido (window.print); la impresora está
+                conectada a la PC del consultor.
+                end note
             end
         end
-
-        note right of GestorReportes
-        COMPLETO + cumple TODOS los mínimos
-        -> integra el orden de mérito
-           (ordenado por puntaje obtenido).
-
-        COMPLETO + no cumple algún mínimo
-        -> se muestra fuera del orden de mérito.
-
-        Otros estados -> se agrupan según estado.
-
-        Solo los COMPLETOS muestran puntaje.
-        end note
-
-        GestorReportes --> Pantalla : OrdenMeritoDTO
-        deactivate GestorReportes
-
-        Pantalla -> Pantalla : mostrarOrdenMerito()
-        Pantalla --> Consultor : orden de mérito
-
-        ' =============================================
-        ' IMPRESIÓN
-        ' =============================================
-
-        opt actor presiona Imprimir
-
-            Consultor -> Pantalla : imprimir()
-
-            note right of Pantalla
-            La impresión la resuelve el navegador
-            del Consultor con el OrdenMeritoDTO ya
-            mostrado; la impresora está conectada a la
-            PC del Consultor (ver diagrama de despliegue).
-            end note
-
-            Pantalla --> Consultor : reporte enviado a la impresora
-
-        end
-
-        Pantalla --> Consultor : fin del CU
-
     end
 end
-
-deactivate Pantalla
 
 @enduml

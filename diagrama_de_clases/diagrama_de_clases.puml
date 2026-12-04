@@ -29,6 +29,14 @@ skinparam class {
   BackgroundColor<<DAO>>            #E7E6E6
   BorderColor<<DAO>>                #595959
   HeaderBackgroundColor<<DAO>>      #BFBFBF
+
+  BackgroundColor<<controller>>     #DDEBF7
+  BorderColor<<controller>>         #1F4E79
+  HeaderBackgroundColor<<controller>> #9DC3E6
+
+  BackgroundColor<<frontend>>       #FFF2CC
+  BorderColor<<frontend>>           #BF8F00
+  HeaderBackgroundColor<<frontend>> #FFD966
 }
 
 skinparam interface {
@@ -36,276 +44,149 @@ skinparam interface {
   BorderColor #9A7D0A
 }
 
-package "Capa de Presentacion (Boundary)" {
-  class PantallaMenuPrincipal <<boundary>> {
-    + mostrarMenu()
-  }
-
-  class PantallaAutenticacion <<boundary>> {
-    + seleccionarTipoAcceso()
-    + ingresarCredenciales()
-    + mostrarError(mensaje: String)
-    + blanquearCampos()
-    + iniciarSesion(sesion: SesionConsultorDTO)
-    + cerrarSesion()
-    + salir()
-  }
-
-  class PantallaImportarCandidatos <<boundary>> {
-    + seleccionarArchivo()
-    + importar()
-    + cancelar()
-  }
-
-  class PantallaExportarResultados <<boundary>> {
-    + buscarFunciones()
-    + exportar()
-    + cancelar()
-  }
-
-  class PantallaGestionEmpresas <<boundary>> {
-    + buscar()
-    + nuevo()
-    + seleccionar(empresa)
-    + modificar()
-    + eliminar()
-    + salir()
-  }
-
-  class PantallaAltaEmpresa <<boundary>> {
-    + aceptar()
-    + cancelar()
-    + salir()
-  }
-
-  class PantallaModifEmpresa <<boundary>> {
-    + aceptar()
-    + cancelar()
-    + salir()
-  }
-
-  class PantallaGestionPuestos <<boundary>> {
-    + buscar(filtros)
-    + nuevo()
-    + seleccionar(puesto)
-    + modificar()
-    + eliminar()
-    + salir()
-  }
-
-  class PantallaAltaPuesto <<boundary>> {
-    + aceptar()
-    + cancelar()
-    + agregarCompetencia()
-    + quitarCompetencia()
-    + salir()
-  }
-
-  class PantallaModifPuesto <<boundary>> {
-    + aceptar()
-    + cancelar()
-    + agregarCompetencia()
-    + quitarCompetencia()
-    + salir()
-  }
-
-  class PantallaGestionCompetencias <<boundary>> {
-    + buscar()
-    + nuevo()
-    + seleccionar(competencia)
-    + modificar()
-    + eliminar()
-    + salir()
-  }
-
-  class PantallaAltaCompetencia <<boundary>> {
-    + aceptar()
-    + cancelar()
-    + salir()
-  }
-
-  class PantallaModifCompetencia <<boundary>> {
-    + aceptar()
-    + cancelar()
-    + salir()
-  }
-
-  class PantallaGestionFactores <<boundary>> {
-    + buscar()
-    + nuevo()
-    + seleccionar(factor)
-    + modificar()
-    + eliminar()
-    + salir()
-  }
-
-  class PantallaAltaFactor <<boundary>> {
-    + aceptar()
-    + cancelar()
-    + salir()
-  }
-
-  class PantallaModifFactor <<boundary>> {
-    + aceptar()
-    + cancelar()
-    + salir()
-  }
-
-  class PantallaGestionPreguntas <<boundary>> {
-    + seleccionarOpcionPreguntas()
-    + seleccionarCompetencia(codigoCompetencia: String)
-    + ingresarFiltros(filtros: FiltroPreguntaEntradaDTO)
-    + buscar()
-    + nuevo()
-    + seleccionar(pregunta)
-    + modificar()
-    + eliminar()
-    + generarConIA()
-    + mostrarGrilla()
-    + volverACriterios()
-    + salir()
-  }
-
-  class PantallaAltaPregunta <<boundary>> {
-    + abrir()
-    + seleccionarCompetencia(codigoCompetencia: String)
-    + seleccionarFactor(codigoFactor: String)
-    + seleccionarOpcionRespuesta(nombreOpcion: String)
-    + aceptar()
-    + cancelar()
-    + generarConIA()
-    + mostrarErrores(errores: List~String~)
-    + emitirAlertaAuditiva()
-    + limpiarFormulario()
-    + seleccionarSI()
-    + seleccionarNO()
-    + salir()
-  }
-
-  class PantallaModifPregunta <<boundary>> {
-    + aceptar()
-    + cancelar()
-    + seleccionarOpcionRespuesta()
-    + generarConIA()
-    + salir()
-  }
-
-  class VentanaGenerarConIA <<boundary>> {
-    + generarPregunta()
-    + aceptar()
-    + cancelar()
-    + cerrar()
-  }
-
-  class PantallaGestionOpcionesRespuesta <<boundary>> {
-    + buscar()
-    + nuevo()
-    + seleccionar(opcionRespuesta)
-    + modificar()
-    + eliminar()
-    + salir()
-  }
-
-  class PantallaAltaOpcionRespuesta <<boundary>> {
-    + aceptar()
-    + cancelar()
-    + agregarOpcion()
-    + quitarOpcion()
-    + salir()
-  }
-
-  class PantallaModifOpcionRespuesta <<boundary>> {
-    + aceptar()
-    + cancelar()
-    + salir()
-  }
-
-  class PantallaEvaluarCandidatos <<boundary>> {
-    + seleccionarOpcionEvaluarCandidatos()
-    + mostrarPantallaCandidatos()
-    + mostrarPantallaPuesto()
-    + mostrarPantallaClaves()
-    + mostrarDialogoExportacion()
-    + exportar()
-    + buscarCandidatos()
-    + seleccionarCandidatos()
-    + siguiente()
-    + seleccionarPuesto()
-    + finalizar()
-    + cancelar()
-    + agregar()
-    + quitar()
-  }
-
-  class PantallaCompletarCuestionario <<boundary>> {
-    + mostrarIngreso()
-    + completarCuestionario()
-    + mostrarInstrucciones()
-    + aceptar()
-    + mostrarBloque()
-    + responderPreguntas()
-    + validarPreguntasRespondidas(): boolean
-    + mostrarPreguntasSinResponder()
-    + siguiente()
-    + finalizar()
-    + cancelar()
-    + mostrarMensaje(mensaje: String)
-    + emitirAlertaAuditiva()
-  }
-
-  class PantallaReporteComparativo <<boundary>> {
-      + buscarFunciones()
-      + seleccionarCandidato()
-      + comparar()
-      + imprimir()
-      + cancelar()
-  }
-
-  class PantallaOrdenMerito <<boundary>> {
-    + seleccionarOpcionOrdenMerito()
-    + mostrarGrillaPuestos()
-    + mostrarEvaluaciones()
-    + ingresarFiltros(filtros: FiltroFuncionEntradaDTO)
-    + buscar()
-    + emitirOrdenMerito(codigoPuesto: String)
-    + seleccionarEvaluaciones()
-    + mostrarOrdenMerito()
-    + mostrarMensaje(mensaje: String)
-    + imprimir()
-    + cancelar()
+package "Frontend (Next.js / Node.js)" {
+  class FrontendNextJs <<frontend>> {
+    + páginas: login, menú, preguntas, evaluar,
+      cuestionario, orden-merito
+    + llamar(ruta, opciones): Respuesta (fetch JSON)
   }
 }
 
-package "Capa de Logica de Negocio (Control)" {
+package "Capa de Presentacion - API REST (Controllers)" {
+  class ConsultorController <<controller>> {
+    + iniciarSesion(datos: LoginConsultorEntradaDTO, session): ResponseEntity
+    + obtenerSesion(session): ResponseEntity
+    + cerrarSesion(session): ResponseEntity
+  }
+  note right of ConsultorController
+    POST / GET / DELETE /api/consultores/sesion
+  end note
+
+  class CandidatoController <<controller>> {
+    + buscarCandidatos(apellido, nombre, nroCandidato): List~CandidatoEvaluadoDTO~
+    + autenticarCandidato(datos: LoginCandidatoEntradaDTO, session): ResponseEntity
+    + importarCandidatos(datos: ImportarCandidatosEntradaDTO): ResultadoImportacionDTO
+  }
+
+  class EmpresaController <<controller>> {
+    + listarEmpresas(): List~EmpresaListadoDTO~
+    + buscarEmpresas(filtros: FiltroEmpresaEntradaDTO): List~EmpresaListadoDTO~
+    + crearEmpresa(datos: EmpresaEntradaDTO): ResponseEntity
+    + modificarEmpresa(id: int, datos: EmpresaEntradaDTO): ResponseEntity
+    + darDeBajaEmpresa(id: int): ResponseEntity
+  }
+
+  class PuestoController <<controller>> {
+    + buscarPuestos(codigo, nombre, empresa): List~PuestoListadoDTO~
+    + listarCompetenciasRequeridas(codigo: String): List~CompetenciaRequeridaDTO~
+    + crearPuesto(datos: PuestoEntradaDTO): ResponseEntity
+    + modificarPuesto(codigo: String, datos: PuestoEntradaDTO): ResponseEntity
+    + darDeBajaPuesto(codigo: String): ResponseEntity
+  }
+
+  class CompetenciaController <<controller>> {
+    + listarCompetencias(): List~CompetenciaListadoDTO~
+    + crearCompetencia(datos: CompetenciaEntradaDTO): ResponseEntity
+    + modificarCompetencia(codigo: String, datos: CompetenciaEntradaDTO): ResponseEntity
+    + darDeBajaCompetencia(codigo: String): ResponseEntity
+  }
+
+  class FactorController <<controller>> {
+    + buscarFactores(codigoCompetencia: String): List~FactorListadoDTO~
+    + crearFactor(datos: FactorEntradaDTO): ResponseEntity
+    + modificarFactor(codigo: String, datos: FactorEntradaDTO): ResponseEntity
+    + darDeBajaFactor(codigo: String): ResponseEntity
+  }
+
+  class PreguntaController <<controller>> {
+    + buscarPreguntas(codigoCompetencia, codigoFactor, nombre): List~PreguntaListadoDTO~
+    + crearPregunta(datos: PreguntaEntradaDTO): ResponseEntity~MensajeSalidaDTO~
+    + modificarPregunta(codigo: String, datos: PreguntaEntradaDTO): ResponseEntity
+    + darDeBajaPregunta(codigo: String): ResponseEntity
+    + generarConIA(datos: SolicitudGeneracionIAEntradaDTO): PreguntaListadoDTO
+  }
+
+  class OpcionRespuestaController <<controller>> {
+    + listarOpciones(): List~OpcionRespuestaListadoDTO~
+    + obtenerDetalleOpcion(nombre: String): ResponseEntity~OpcionRespuestaDetalleDTO~
+    + crearOpcion(datos: OpcionRespuestaEntradaDTO): ResponseEntity
+    + modificarOpcion(nombre: String, datos: OpcionRespuestaEntradaDTO): ResponseEntity
+    + darDeBajaOpcion(nombre: String): ResponseEntity
+  }
+
+  class EvaluacionController <<controller>> {
+    + evaluarCandidatos(datos: EvaluarCandidatosEntradaDTO): ResponseEntity~EvaluacionCreadaDTO~
+    + exportarCandidatosConClaves(id: int, nombreArchivo: String): ResponseEntity~byte[]~
+    + buscarPuestosOrdenMerito(codigo, nombre, empresa): List~PuestoOrdenMeritoDTO~
+    + listarEvaluacionesPuesto(codigoPuesto: String): List~EvaluacionListadoDTO~
+    + emitirOrdenMerito(datos: OrdenMeritoEntradaDTO): OrdenMeritoDTO
+    + emitirReporteComparativo(datos: ReporteComparativoEntradaDTO): ReporteComparativoDTO
+    + exportarResultados(datos: ExportarResultadosExcelEntradaDTO): ResponseEntity~byte[]~
+  }
+
+  class CuestionarioController <<controller>> {
+    + verificarCuestionariosActivos(nrosCandidatos: List~int~): List~CandidatoEvaluadoDTO~
+    + generarClaves(datos: SeleccionCandidatosEntradaDTO): List~CandidatoClaveDTO~
+    + ingresar(session): ResponseEntity~CuestionarioSalidaDTO~
+    + obtenerInstrucciones(session): InstruccionesCuestionarioDTO
+    + iniciarCuestionario(session): CuestionarioSalidaDTO
+    + obtenerBloque(session): BloqueCuestionarioDTO
+    + responderBloque(datos: GuardarBloqueCuestionarioEntradaDTO, session): CuestionarioSalidaDTO
+    + salir(session): ResponseEntity
+  }
+
+  class InterceptorSesionConsultor <<controller>> {
+    + preHandle(request, response, handler): boolean
+  }
+  class ManejadorErrores <<controller>> {
+    + argumentoInvalido(e: IllegalArgumentException): ResponseEntity~MensajeSalidaDTO~
+    + estadoInvalido(e: IllegalStateException): ResponseEntity~MensajeSalidaDTO~
+  }
+  class GeneradorArchivoExcel <<controller>> {
+    + generar(exportacion: ExportacionCandidatosExcelDTO): byte[]
+  }
+}
+
+package "Capa de Logica de Negocio (Control) - un gestor por entidad" {
   class GestorAuditoria <<control>> <<facade>> {
   + registrar(usuario: String, accion: ACCIONAUDITORIA, auditable: IAuditable): void
   - crearRegistro(usuario: String, accion: ACCIONAUDITORIA, auditable: IAuditable): RegistroAuditoria
   }
 
-  class GestorAutenticacion <<control>> {
+  class GestorConsultores <<control>> {
     + autenticarConsultor(datos: LoginConsultorEntradaDTO): SesionConsultorDTO
-    + autenticarCandidato(datos: LoginCandidatoEntradaDTO): boolean
     + validarLDAP(datos: LoginConsultorEntradaDTO): boolean
+    + obtenerConsultor(usuario: String): Consultor
+    + crearSesionConsultorDTO(consultor: Consultor): SesionConsultorDTO
   }
 
   class GestorCandidatos <<control>> {
     + importarCandidatos(datos: ImportarCandidatosEntradaDTO): ResultadoImportacionDTO
     + buscarCandidatos(filtros: FiltroCandidatoEntradaDTO): List~CandidatoEvaluadoDTO~
+    + autenticarCandidato(datos: LoginCandidatoEntradaDTO): boolean
     + obtenerCandidato(nroCandidato: int): Candidato
     + obtenerPorDocumento(tipo: TIPODOCUMENTO, nroDocumento: String): Candidato
+    + crearCandidatoEvaluadoDTO(candidato: Candidato): CandidatoEvaluadoDTO
+    + crearCandidatoClaveDTO(candidato: Candidato, clave: String): CandidatoClaveDTO
   }
 
   class GestorEvaluaciones <<control>> {
-    + buscarFunciones(filtros: FiltroFuncionEntradaDTO): List~FuncionBusquedaDTO~
-    + evaluarCandidatos(datos: EvaluarCandidatosEntradaDTO): int
-    + listarCandidatosEvaluados(idEvaluacion: int): List~CandidatoEvaluadoDTO~
-    + listarCompetenciasRequeridas(codigoPuesto: String): List~CompetenciaRequeridaDTO~
+    + buscarPorPuesto(codigoPuesto: String): List~Evaluacion~
+    + evaluarCandidatos(datos: EvaluarCandidatosEntradaDTO): EvaluacionCreadaDTO
     + exportarCandidatosConClaves(datos: ExportarClavesExcelEntradaDTO): ExportacionCandidatosExcelDTO
     + exportarResultados(datos: ExportarResultadosExcelEntradaDTO): ExportacionResultadosExcelDTO
-    + verificarCuestionariosActivos(nrosCandidatos: List~int~): List~CandidatoEvaluadoDTO~
-    + generarClaves(nrosCandidatos: List~int~): List~CandidatoClaveDTO~
-    + buscarPorPuesto(codigoPuesto: String): List~Evaluacion~
-    - esEvaluable(factores: List~FactorListadoDTO~, cantidades: Map~String, int~): boolean
+    + buscarPuestosOrdenMerito(filtros: FiltroPuestoEntradaDTO): List~PuestoOrdenMeritoDTO~
+    + listarEvaluacionesPuesto(codigoPuesto: String): List~EvaluacionListadoDTO~
+    + emitirOrdenMerito(datos: OrdenMeritoEntradaDTO): OrdenMeritoDTO
+    + emitirReporteComparativo(datos: ReporteComparativoEntradaDTO): ReporteComparativoDTO
+    - calcularPuntaje(resultados: List~ResultadoCompetencia~, minimos: Map~String, int~): double
+    - cumpleTodosLosMinimos(resultados: List~ResultadoCompetencia~, minimos: Map~String, int~): boolean
+    - comparadorOrdenMerito(): Comparator~CandidatoOrdenMeritoDTO~
+    + crearEvaluacionCreadaDTO(evaluacion: Evaluacion): EvaluacionCreadaDTO
+    + crearEvaluacionListadoDTO(evaluacion: Evaluacion): EvaluacionListadoDTO
+    + crearPuestoOrdenMeritoDTO(puesto: PuestoListadoDTO, cantCandidatos: int, completas: int): PuestoOrdenMeritoDTO
+    + crearCandidatoOrdenMeritoDTO(cuestionario: Cuestionario, minimos: Map~String, int~): CandidatoOrdenMeritoDTO
+    + crearOrdenMeritoDTO(puesto: Puesto, candidatos: List~CandidatoOrdenMeritoDTO~): OrdenMeritoDTO
   }
 
   class GestorEmpresas <<control>> {
@@ -318,6 +199,7 @@ package "Capa de Logica de Negocio (Control)" {
     + validarDatos(datos: EmpresaEntradaDTO): boolean
     + validarNombreUnico(nombre: String): boolean
     + verificarEnUso(id: int): boolean
+    + crearEmpresaListadoDTO(empresa: Empresa): EmpresaListadoDTO
   }
 
   class GestorPuestos <<control>> {
@@ -327,11 +209,13 @@ package "Capa de Logica de Negocio (Control)" {
     + modificarPuesto(datos: PuestoEntradaDTO): void
     + darDeBajaPuesto(codigo: String): boolean
     + obtenerPuesto(codigo: String): Puesto
-    + listarPuestos(): List~PuestoListadoDTO~
     + verificarEnUso(codigo: String): boolean
     + validarDatos(datos: PuestoEntradaDTO): boolean
     + validarCodigoUnico(codigo: String): boolean
     + validarNombreUnico(nombre: String): boolean
+    - esEvaluable(codigoCompetencia: String): boolean
+    + crearPuestoListadoDTO(puesto: Puesto): PuestoListadoDTO
+    + crearCompetenciaRequeridaDTO(pc: PuestoCompetencia): CompetenciaRequeridaDTO
   }
 
   class GestorCompetencias <<control>> {
@@ -345,6 +229,7 @@ package "Capa de Logica de Negocio (Control)" {
     + validarCodigoUnico(codigo: String): boolean
     + validarNombreUnico(nombre: String): boolean
     + verificarEnUso(codigo: String): boolean
+    + crearCompetenciaListadoDTO(competencia: Competencia): CompetenciaListadoDTO
   }
 
   class GestorFactores <<control>> {
@@ -357,6 +242,7 @@ package "Capa de Logica de Negocio (Control)" {
     + validarCodigoUnico(codigo: String): boolean
     + validarNombreUnico(nombre: String, competencia: String): boolean
     + verificarEnUso(codigo: String): boolean
+    + crearFactorListadoDTO(factor: Factor): FactorListadoDTO
   }
 
   class GestorPreguntas <<control>> {
@@ -367,12 +253,12 @@ package "Capa de Logica de Negocio (Control)" {
     + generarConIA(datos: SolicitudGeneracionIAEntradaDTO): PreguntaListadoDTO
     + validarDatos(datos: PreguntaEntradaDTO): List~String~
     + validarPonderaciones(ponderaciones: List~PonderacionItemEntradaDTO~): List~String~
-    + validarNombreUnico(nombre: String): boolean
-    + validarOpcionRespuesta(nombreOpcionRespuesta: String): boolean
     + verificarEnUso(codigo: String): boolean
     + contarPreguntasPorFactor(codigosFactor: List~String~): Map~String, int~
     + buscarPorFactor(codigoFactor: String): List~Pregunta~
     + obtenerPregunta(codigo: String): Pregunta
+    + crearPreguntaListadoDTO(pregunta: Pregunta): PreguntaListadoDTO
+    + crearPreguntaCuestionarioDTO(pregunta: Pregunta): PreguntaCuestionarioDTO
   }
 
   class GestorOpcionesRespuesta <<control>> {
@@ -385,39 +271,39 @@ package "Capa de Logica de Negocio (Control)" {
     + obtenerOpcionRespuesta(nombre: String): OpcionRespuesta
     + validarDatos(datos: OpcionRespuestaEntradaDTO): boolean
     + validarNombreUnico(nombre: String): boolean
-    + validarOrdenConsecutivo(items: List~ItemOpcionEntradaDTO~): boolean
-    + validarDescripcionesUnicas(items: List~ItemOpcionEntradaDTO~): boolean
     + verificarEnUso(nombre: String): boolean
+    + crearOpcionRespuestaListadoDTO(opcion: OpcionRespuesta): OpcionRespuestaListadoDTO
+    + crearOpcionRespuestaDetalleDTO(opcion: OpcionRespuesta): OpcionRespuestaDetalleDTO
+    + crearOpcionesCuestionarioDTO(opcion: OpcionRespuesta): List~OpcionCuestionarioDTO~
+    + crearOpcionCuestionarioDTO(item: ItemOpcion): OpcionCuestionarioDTO
   }
 
   class GestorCuestionarios <<control>> {
-    + obtenerCuestionario(datos: LoginCandidatoEntradaDTO): CuestionarioSalidaDTO
-    + obtenerBloque(datos: ObtenerBloqueCuestionarioEntradaDTO): BloqueCuestionarioDTO
-    + listarPreguntasBloque(datos: ObtenerBloqueCuestionarioEntradaDTO): List~PreguntaCuestionarioDTO~
-    + listarOpcionesPregunta(codigoPregunta: String): List~OpcionCuestionarioDTO~
-    + guardarBloque(datos: GuardarBloqueCuestionarioEntradaDTO): void
-    + calcularResultados(claveCuestionario: String): void
-    + finalizarCuestionario(datos: FinalizarCuestionarioEntradaDTO): ResultadoCuestionarioDTO
-    + finalizarVencidos(): void
-    + iniciarCuestionario(claveCuestionario: String): void
-    + verificarVigencia(claveCuestionario: String): CuestionarioSalidaDTO
-    - estaVencido(cuestionario: Cuestionario): boolean
-    - superoMaximoAccesos(cuestionario: Cuestionario): boolean
-    - seleccionarPreguntasAleatorias(preguntas: List~Pregunta~, cantidad: int): List~Pregunta~
     + buscarCuestionariosActivos(nrosCandidatos: List~int~): List~Cuestionario~
+    + verificarCuestionariosActivos(nrosCandidatos: List~int~): List~CandidatoEvaluadoDTO~
+    + generarClaves(nrosCandidatos: List~int~): List~CandidatoClaveDTO~
     + generarClave(): String
+    + claveDisponible(clave: String): boolean
     + generarCuestionario(evaluacion: Evaluacion, candidato: Candidato, clave: String): Cuestionario
     + buscarPorEvaluacion(idEvaluacion: int): List~Cuestionario~
     + obtenerPorClave(clave: String): Cuestionario
-  }
-
-  class GestorReportes <<control>> {
-    + buscarFunciones(filtros: FiltroFuncionEntradaDTO): List~FuncionBusquedaDTO~
-    + listarCandidatosEvaluados(codigoPuesto: String): List~CandidatoEvaluadoDTO~
-    + emitirReporteComparativo(datos: ReporteComparativoEntradaDTO): ReporteComparativoDTO
-    + buscarPuestosOrdenMerito(filtros: FiltroFuncionEntradaDTO): List~PuestoOrdenMeritoDTO~
-    + emitirOrdenMerito(datos: OrdenMeritoEntradaDTO): OrdenMeritoDTO
-    + listarEvaluacionesPuesto(codigoPuesto: String): List~EvaluacionListadoDTO~
+    + obtenerCuestionario(datos: LoginCandidatoEntradaDTO): CuestionarioSalidaDTO
+    + obtenerInstrucciones(clave: String): InstruccionesCuestionarioDTO
+    + iniciarCuestionario(clave: String): CuestionarioSalidaDTO
+    + obtenerBloque(clave: String): BloqueCuestionarioDTO
+    + responderBloque(datos: GuardarBloqueCuestionarioEntradaDTO): CuestionarioSalidaDTO
+    + validarPreguntasRespondidas(cuestionario: Cuestionario, datos: GuardarBloqueCuestionarioEntradaDTO): List~String~
+    + verificarVigencia(clave: String): CuestionarioSalidaDTO
+    + guardarBloque(datos: GuardarBloqueCuestionarioEntradaDTO): void
+    + calcularResultados(clave: String): void
+    + finalizarCuestionario(datos: FinalizarCuestionarioEntradaDTO): ResultadoCuestionarioDTO
+    - estaVencido(cuestionario: Cuestionario): boolean
+    - superoMaximoAccesos(cuestionario: Cuestionario): boolean
+    - seleccionarPreguntasAleatorias(preguntas: List~Pregunta~, cantidad: int): List~Pregunta~
+    + crearCuestionarioSalidaDTO(cuestionario: Cuestionario, segundos: int, mensaje: String): CuestionarioSalidaDTO
+    + crearBloqueCuestionarioDTO(cuestionario: Cuestionario, nroBloque: int): BloqueCuestionarioDTO
+    + crearInstruccionesCuestionarioDTO(cuestionario: Cuestionario): InstruccionesCuestionarioDTO
+    + crearCandidatoClaveDTO(cuestionario: Cuestionario): CandidatoClaveDTO
   }
 }
 
@@ -771,15 +657,8 @@ package "DTOs" {
       - todasLasEvaluaciones: boolean
     }
 
-    class FiltroFuncionEntradaDTO <<DTO>> {
-      - codigo: String
-      - nombre: String
-      - empresa: String
-    }
-
-    class ObtenerBloqueCuestionarioEntradaDTO <<DTO>> {
-      - claveCuestionario: String
-      - nroBloque: int
+    class SeleccionCandidatosEntradaDTO <<DTO>> {
+      - nrosCandidatos: List~int~
     }
 
     class FinalizarCuestionarioEntradaDTO <<DTO>> {
@@ -833,10 +712,18 @@ package "DTOs" {
       - descripcion: String
     }
 
-    class FuncionBusquedaDTO <<DTO>> {
-      - codigo: String
-      - nombre: String
-      - empresa: String
+    class EvaluacionCreadaDTO <<DTO>> {
+      - idEvaluacion: int
+      - nombreArchivo: String
+    }
+
+    class InstruccionesCuestionarioDTO <<DTO>> {
+      - nombreCandidato: String
+      - nombrePuesto: String
+      - encabezado: String
+      - items: List~String~
+      - pie: String
+      - tiempoMaximo: int
     }
 
     class CandidatoEvaluadoDTO <<DTO>> {
@@ -1156,8 +1043,6 @@ PreguntaCuestionario "0..*" --> "1" Pregunta : referencia
 RespuestaSeleccionada "0..*" --> "1" ItemOpcion : selecciona
 ResultadoFactor "0..*" --> "1" Factor : corresponde a
 ResultadoCompetencia "0..*" --> "1" Competencia : corresponde a
-PantallaGestionEmpresas .. PantallaAltaEmpresa
-PantallaGestionEmpresas .. PantallaModifEmpresa
 Cuestionario "1" *-- "1..*" PreguntaCuestionario : incluye >
 PreguntaCuestionario "1" -- "0..1" RespuestaSeleccionada : posee >
 Pregunta "0..*" -- "2..*" ItemOpcion
@@ -1169,55 +1054,7 @@ Candidato -- Cuestionario : responde
 ProveedorIAAdapter ..|> ServicioGeneracionIA
 ProveedorIAAdapter --> ProveedorIAExterno : adapta / delega
 (Candidato, Cuestionario ).. DetalleCuestionario
-PantallaAutenticacion ..> GestorAutenticacion
-PantallaAutenticacion ..> PantallaMenuPrincipal : muestra el menú del consultor >
-PantallaAutenticacion ..> PantallaCompletarCuestionario : invoca CU026 >
-GestorAutenticacion ..> SesionConsultorDTO : genera
-PantallaGestionPuestos ..> GestorPuestos
-PantallaGestionCompetencias ..> GestorCompetencias
-PantallaAltaCompetencia ..> GestorCompetencias
-PantallaModifCompetencia ..> GestorCompetencias
-PantallaGestionFactores ..> GestorFactores
-PantallaAltaFactor ..> GestorFactores
-PantallaModifFactor ..> GestorFactores
-PantallaMenuPrincipal .. PantallaGestionPreguntas
-PantallaMenuPrincipal .. PantallaEvaluarCandidatos
-PantallaMenuPrincipal .. PantallaOrdenMerito
-PantallaGestionPreguntas ..> GestorPreguntas
-PantallaGestionPreguntas ..> GestorCompetencias : lista competencias >
-PantallaGestionPreguntas ..> GestorFactores : lista factores >
-PantallaAltaPregunta ..> GestorPreguntas
-PantallaAltaPregunta ..> GestorCompetencias : lista competencias >
-PantallaAltaPregunta ..> GestorFactores : lista factores >
-PantallaAltaPregunta ..> GestorOpcionesRespuesta : lista opciones e items >
-PantallaModifPregunta ..> GestorPreguntas
-PantallaAltaPuesto ..> GestorPuestos
-PantallaModifPuesto ..> GestorPuestos
-VentanaGenerarConIA ..> GestorPreguntas
-PantallaImportarCandidatos ..> GestorCandidatos
-PantallaEvaluarCandidatos ..> GestorEvaluaciones
-PantallaEvaluarCandidatos ..> GestorCandidatos
-PantallaCompletarCuestionario ..> GestorCuestionarios
-PantallaReporteComparativo ..> GestorReportes
-PantallaOrdenMerito ..> GestorReportes
-PantallaExportarResultados ..> GestorEvaluaciones
-PantallaGestionOpcionesRespuesta ..> GestorOpcionesRespuesta
-PantallaAltaOpcionRespuesta ..> GestorOpcionesRespuesta
-PantallaModifOpcionRespuesta ..> GestorOpcionesRespuesta
-PantallaGestionEmpresas ..> GestorEmpresas
-PantallaAltaEmpresa ..> GestorEmpresas
-PantallaModifEmpresa ..> GestorEmpresas
-PantallaGestionPuestos ..> GestorEmpresas
-PantallaAltaPuesto ..> GestorEmpresas
-PantallaModifPuesto ..> GestorEmpresas
-PantallaExportarResultados ..> GestorEmpresas
-PantallaReporteComparativo ..> GestorEmpresas
-PantallaOrdenMerito ..> GestorEmpresas : lista empresas >
-PantallaOrdenMerito ..> GestorPuestos : lista puestos >
 GestorEmpresas ..> EmpresaListadoDTO : genera
-GestorAutenticacion ..> Consultor
-GestorAutenticacion ..> IAutenticable : valida credenciales >
-GestorAutenticacion ..> Candidato
 GestorPuestos ..> Puesto
 GestorCompetencias ..> Competencia
 GestorFactores ..> Factor
@@ -1243,24 +1080,8 @@ GestorAuditoria ..> IAuditable : obtiene datos de >
 GestorAuditoria ..> RegistroAuditoria : crea >
 GestorAuditoria ..> RegistroAuditoriaDAO : persiste mediante >
 GestorEmpresas ..> Empresa
-GestorReportes ..> ReporteComparativoDTO : genera
-GestorReportes ..> OrdenMeritoDTO : genera
-GestorReportes ..> ComparativoCompetenciaDTO : genera detalle
-GestorReportes ..> CandidatoOrdenMeritoDTO : genera detalle
 ReporteComparativoDTO ..> ComparativoCompetenciaDTO : contiene
 OrdenMeritoDTO ..> CandidatoOrdenMeritoDTO : contiene
-PantallaGestionPuestos .. PantallaAltaPuesto
-PantallaGestionPuestos .. PantallaModifPuesto
-PantallaGestionCompetencias .. PantallaAltaCompetencia
-PantallaGestionCompetencias .. PantallaModifCompetencia
-PantallaGestionFactores .. PantallaAltaFactor
-PantallaGestionFactores .. PantallaModifFactor
-PantallaGestionPreguntas .. PantallaAltaPregunta
-PantallaGestionPreguntas .. PantallaModifPregunta
-PantallaAltaPregunta .. VentanaGenerarConIA
-PantallaModifPregunta .. VentanaGenerarConIA
-PantallaGestionOpcionesRespuesta .. PantallaAltaOpcionRespuesta
-PantallaGestionOpcionesRespuesta .. PantallaModifOpcionRespuesta
 Puesto ..|> IAuditable
 Competencia ..|> IAuditable
 Factor ..|> IAuditable
@@ -1279,10 +1100,6 @@ GestorOpcionesRespuesta ..> OpcionRespuestaDetalleDTO : genera
 OpcionRespuestaDetalleDTO ..> ItemOpcionDTO : contiene
 GestorCandidatos ..> ResultadoImportacionDTO : genera
 GestorCandidatos ..> CandidatoEvaluadoDTO : genera
-GestorEvaluaciones ..> FuncionBusquedaDTO : genera
-GestorEvaluaciones ..> CandidatoEvaluadoDTO : genera
-GestorEvaluaciones ..> CompetenciaRequeridaDTO : genera
-GestorEvaluaciones ..> CandidatoClaveDTO : genera
 GestorEvaluaciones ..> ExportacionCandidatosExcelDTO : genera
 GestorEvaluaciones ..> ExportacionResultadosExcelDTO : genera
 GestorCuestionarios ..> CuestionarioSalidaDTO : genera
@@ -1290,23 +1107,12 @@ GestorCuestionarios ..> BloqueCuestionarioDTO : genera
 GestorCuestionarios ..> PreguntaCuestionarioDTO : genera
 GestorCuestionarios ..> OpcionCuestionarioDTO : genera
 GestorCuestionarios ..> ResultadoCuestionarioDTO : genera
-GestorReportes ..> FuncionBusquedaDTO : genera
-GestorReportes ..> CandidatoEvaluadoDTO : genera
-GestorReportes ..> ComparativoCompetenciaDTO : genera
-GestorReportes ..> PuestoOrdenMeritoDTO : genera
-GestorReportes ..> EvaluacionListadoDTO : genera
-GestorReportes ..> Evaluacion : lee cantidad de candidatos >
-GestorReportes ..> Cuestionario : lee resultados >
-GestorReportes ..> Puesto : lee competencias requeridas >
-GestorReportes ..> CandidatoOrdenMeritoDTO : genera
 GestorEvaluaciones ..> ExportarClavesExcelEntradaDTO : recibe
 GestorEvaluaciones ..> ExportarResultadosExcelEntradaDTO : recibe
 ExportacionCandidatosExcelDTO ..> ArchivoExcelGeneradoDTO : contiene
 ExportacionCandidatosExcelDTO ..> CandidatoClaveDTO : contiene
 ExportacionResultadosExcelDTO ..> ArchivoExcelGeneradoDTO : contiene
 ExportacionResultadosExcelDTO ..> ResultadoExportacionDTO : contiene
-GestorAutenticacion ..> LoginConsultorEntradaDTO : recibe
-GestorAutenticacion ..> LoginCandidatoEntradaDTO : recibe
 GestorEmpresas ..> FiltroEmpresaEntradaDTO : recibe
 GestorEmpresas ..> EmpresaEntradaDTO : recibe
 GestorPuestos ..> FiltroPuestoEntradaDTO : recibe
@@ -1325,12 +1131,8 @@ GestorOpcionesRespuesta ..> ItemOpcionEntradaDTO : recibe
 GestorCandidatos ..> ImportarCandidatosEntradaDTO : recibe
 GestorCandidatos ..> FiltroCandidatoEntradaDTO : recibe
 GestorEvaluaciones ..> EvaluarCandidatosEntradaDTO : recibe
-GestorEvaluaciones ..> FiltroFuncionEntradaDTO : recibe
 GestorCuestionarios ..> GuardarBloqueCuestionarioEntradaDTO : recibe
 GestorCuestionarios ..> RespuestaPreguntaEntradaDTO : recibe
-GestorReportes ..> ReporteComparativoEntradaDTO : recibe
-GestorReportes ..> OrdenMeritoEntradaDTO : recibe
-GestorReportes ..> FiltroFuncionEntradaDTO : recibe
 CandidatoDAO ..|> IDAO : Candidato, int
 PuestoDAO ..|> IDAO : Puesto, String
 RegistroAuditoriaDAO ..|> IDAO : RegistroAuditoria, int
@@ -1351,7 +1153,6 @@ OpcionRespuestaDAO --> OpcionRespuesta : persiste
 EvaluacionDAO --> Evaluacion : persiste
 CuestionarioDAO --> Cuestionario : persiste
 RegistroAuditoriaDAO --> RegistroAuditoria : persiste
-GestorAutenticacion ..> GestorCandidatos : obtiene candidato >
 GestorPuestos ..> PuestoDAO : usa
 GestorPuestos ..> GestorEmpresas : obtiene empresa >
 GestorPuestos ..> GestorCompetencias : obtiene competencias >
@@ -1367,18 +1168,63 @@ GestorCandidatos ..> CandidatoDAO : usa
 GestorEvaluaciones ..> EvaluacionDAO : usa
 GestorEvaluaciones ..> GestorCandidatos : obtiene candidatos >
 GestorEvaluaciones ..> GestorPuestos : obtiene puesto y competencias >
-GestorEvaluaciones ..> GestorCuestionarios : genera cuestionarios y claves >
-GestorEvaluaciones ..> GestorFactores : obtiene factores >
-GestorEvaluaciones ..> GestorPreguntas : cuenta preguntas >
 GestorCuestionarios ..> CuestionarioDAO : usa
 GestorCuestionarios ..> GestorPreguntas : obtiene preguntas >
-GestorReportes ..> GestorCuestionarios : obtiene cuestionarios >
-GestorReportes ..> GestorPuestos : obtiene puesto >
-GestorReportes ..> GestorEvaluaciones : obtiene evaluaciones >
 GestorPuestos ..> GestorAuditoria : audita >
 GestorCompetencias ..> GestorAuditoria : audita >
 GestorFactores ..> GestorAuditoria : audita >
 GestorPreguntas ..> GestorAuditoria : audita >
 GestorOpcionesRespuesta ..> GestorAuditoria : audita >
 GestorEmpresas ..> GestorAuditoria : audita >
+
+' ===================================================
+' Frontend -> API REST -> Gestores (un controller por entidad)
+' ===================================================
+FrontendNextJs ..> ConsultorController : HTTP/JSON
+FrontendNextJs ..> CandidatoController : HTTP/JSON
+FrontendNextJs ..> EmpresaController : HTTP/JSON
+FrontendNextJs ..> PuestoController : HTTP/JSON
+FrontendNextJs ..> CompetenciaController : HTTP/JSON
+FrontendNextJs ..> FactorController : HTTP/JSON
+FrontendNextJs ..> PreguntaController : HTTP/JSON
+FrontendNextJs ..> OpcionRespuestaController : HTTP/JSON
+FrontendNextJs ..> EvaluacionController : HTTP/JSON
+FrontendNextJs ..> CuestionarioController : HTTP/JSON
+ConsultorController ..> GestorConsultores
+CandidatoController ..> GestorCandidatos
+EmpresaController ..> GestorEmpresas
+PuestoController ..> GestorPuestos
+CompetenciaController ..> GestorCompetencias
+FactorController ..> GestorFactores
+PreguntaController ..> GestorPreguntas
+OpcionRespuestaController ..> GestorOpcionesRespuesta
+EvaluacionController ..> GestorEvaluaciones
+EvaluacionController ..> GeneradorArchivoExcel : genera .xls >
+CuestionarioController ..> GestorCuestionarios
+ManejadorErrores ..> MensajeSalidaDTO : genera
+InterceptorSesionConsultor ..> SesionConsultorDTO : verifica sesión >
+GestorConsultores ..> Consultor : crea >
+GestorConsultores ..> SesionConsultorDTO : genera
+GestorConsultores ..> LoginConsultorEntradaDTO : recibe
+GestorCandidatos ..> IAutenticable : valida credenciales >
+GestorCandidatos ..> LoginCandidatoEntradaDTO : recibe
+GestorCandidatos ..> CandidatoClaveDTO : genera
+GestorCuestionarios ..> GestorCandidatos : obtiene candidatos >
+GestorCuestionarios ..> CandidatoEvaluadoDTO : genera
+GestorCuestionarios ..> CandidatoClaveDTO : genera
+GestorCuestionarios ..> InstruccionesCuestionarioDTO : genera
+GestorCuestionarios ..> SeleccionCandidatosEntradaDTO : recibe
+GestorEvaluaciones ..> EvaluacionCreadaDTO : genera
+GestorEvaluaciones ..> PuestoOrdenMeritoDTO : genera
+GestorEvaluaciones ..> EvaluacionListadoDTO : genera
+GestorEvaluaciones ..> CandidatoOrdenMeritoDTO : genera
+GestorEvaluaciones ..> OrdenMeritoDTO : genera
+GestorEvaluaciones ..> ReporteComparativoDTO : genera
+GestorEvaluaciones ..> ComparativoCompetenciaDTO : genera
+GestorEvaluaciones ..> OrdenMeritoEntradaDTO : recibe
+GestorEvaluaciones ..> ReporteComparativoEntradaDTO : recibe
+GestorEvaluaciones ..> FiltroPuestoEntradaDTO : recibe
+GestorPuestos ..> GestorFactores : obtiene factores >
+GestorPuestos ..> GestorPreguntas : cuenta preguntas >
+GestorEvaluaciones ..> GestorCuestionarios : genera y lee cuestionarios >
 @enduml

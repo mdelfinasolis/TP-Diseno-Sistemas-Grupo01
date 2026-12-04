@@ -3,134 +3,108 @@ title CU020 - Gestionar Preguntas
 
 autonumber
 
-actor Consultor
-boundary "PantallaGestionPreguntas" as Pantalla
+participant "Frontend\n(Next.js)" as Front
+boundary "CompetenciaController" as CompC
+boundary "FactorController" as FC
+boundary "PreguntaController" as PC
 control "GestorCompetencias" as GComp
 control "GestorFactores" as GF
-control "GestorPreguntas" as GestorPreguntas
+control "GestorPreguntas" as GP
 database "CompetenciaDAO" as CompDAO
 database "FactorDAO" as FactorDAO
 database "PreguntaDAO" as PreguntaDAO
+entity "Competencia" as Comp
+entity "Factor" as Fac
+entity "Pregunta" as Preg
 
-Consultor -> Pantalla: seleccionarOpcionPreguntas()
-activate Pantalla
-
-' Carga de la lista desplegable de competencias
-Pantalla -> GComp: listarCompetencias()
-activate GComp
-GComp -> CompDAO: buscarTodos()
-activate CompDAO
-CompDAO --> GComp: List<Competencia>
-deactivate CompDAO
-GComp --> Pantalla: List<CompetenciaListadoDTO>
-deactivate GComp
-
-Pantalla --> Consultor: mostrar criterios de búsqueda\nCompetencia, Factor, Nombre Pregunta
-
-note over Consultor, Pantalla
-En cualquier momento el Consultor
-puede presionar Salir y finalizar el CU.
+note over Front
+Requiere la sesión de consultor (CU001).
+En cualquier momento el consultor puede
+presionar Salir y finalizar el CU.
 end note
 
-' =====================================================
-' NUEVA PREGUNTA SIN BÚSQUEDA PREVIA
-' =====================================================
+' Carga de la lista desplegable de competencias
+Front -> CompC : GET /api/competencias\nlistarCompetencias()
+activate CompC
+CompC -> GComp : listarCompetencias()
+activate GComp
+GComp -> CompDAO : buscarTodos()
+activate CompDAO
+CompDAO --> GComp : List<Competencia>
+deactivate CompDAO
+loop por cada competencia no eliminada
+    GComp -> GComp : crearCompetenciaListadoDTO(competencia)
+    GComp -> Comp : getCodigo(), getNombre()
+end
+GComp --> CompC : List<CompetenciaListadoDTO>
+deactivate GComp
+CompC --> Front : 200 List<CompetenciaListadoDTO>
+deactivate CompC
 
-alt actor presiona Nuevo
+alt el consultor presiona Nuevo
 
-    Consultor -> Pantalla: nuevo()
-
-    ref over Consultor, Pantalla
+    ref over Front, PC
         CU021 - Dar de alta Pregunta
     end ref
 
-    Pantalla --> Consultor: volver a criterios de búsqueda
+else el consultor realiza una búsqueda
 
-else actor realiza una búsqueda
-
-    opt actor selecciona una competencia
-        Consultor -> Pantalla: seleccionarCompetencia(codigoCompetencia)
-        Pantalla -> GF: buscarFactores(filtros: FiltroFactorEntradaDTO)
+    opt el consultor selecciona una competencia
+        Front -> FC : GET /api/factores?codigoCompetencia\nbuscarFactores(codigoCompetencia)
+        activate FC
+        FC -> GF : buscarFactores(filtros: FiltroFactorEntradaDTO)
         activate GF
-        GF -> FactorDAO: buscarPorFiltros(codigoCompetencia, "")
+        GF -> FactorDAO : buscarPorFiltros(codigoCompetencia, "")
         activate FactorDAO
-        FactorDAO --> GF: List<Factor>
+        FactorDAO --> GF : List<Factor>
         deactivate FactorDAO
-        GF --> Pantalla: List<FactorListadoDTO>
+        loop por cada factor
+            GF -> GF : crearFactorListadoDTO(factor)
+            GF -> Fac : getCodigo(), getNombre(), getCompetencia()
+        end
+        GF --> FC : List<FactorListadoDTO>
         deactivate GF
-        Pantalla --> Consultor: lista de factores de la competencia
+        FC --> Front : 200 List<FactorListadoDTO>
+        deactivate FC
     end
 
-    Consultor -> Pantalla: ingresarFiltros(filtros)
-    Consultor -> Pantalla: buscar()
-
-    Pantalla -> GestorPreguntas: buscarPreguntas(filtros: FiltroPreguntaEntradaDTO)
-    activate GestorPreguntas
-
-    GestorPreguntas -> PreguntaDAO: buscarPorFiltros(competencia, factor, nombre)
+    Front -> PC : GET /api/preguntas?codigoCompetencia&codigoFactor&nombre\nbuscarPreguntas(filtros)
+    activate PC
+    PC -> GP : buscarPreguntas(filtros: FiltroPreguntaEntradaDTO)
+    activate GP
+    GP -> PreguntaDAO : buscarPorFiltros(competencia, factor, nombre)
     activate PreguntaDAO
-
-    PreguntaDAO --> GestorPreguntas: List<Pregunta>
+    PreguntaDAO --> GP : List<Pregunta>
     deactivate PreguntaDAO
+    loop por cada pregunta
+        GP -> GP : crearPreguntaListadoDTO(pregunta)
+        GP -> Preg : getCodigo(), getFactor(), getEnunciado()
+    end
+    GP --> PC : List<PreguntaListadoDTO>
+    deactivate GP
+    PC --> Front : 200 List<PreguntaListadoDTO>
+    deactivate PC
 
-    GestorPreguntas --> Pantalla: List<PreguntaListadoDTO>
-    deactivate GestorPreguntas
+    note right of Front
+    El Frontend muestra la grilla
+    (Competencia, Factor, Pregunta) paginada.
+    end note
 
-    Pantalla --> Consultor: mostrar grilla\nCompetencia, Factor, Pregunta
-
-    ' =================================================
-    ' SELECCIÓN DE UNA PREGUNTA
-    ' =================================================
-
-    Consultor -> Pantalla: seleccionar(pregunta)
-
-    alt actor presiona Modificar
-
-        Consultor -> Pantalla: modificar()
-
-        ref over Consultor, Pantalla
+    alt el consultor presiona Modificar
+        ref over Front, PC
             CU022 - Modificar Pregunta
         end ref
-
-        ' Actualización de grilla
-        Pantalla -> GestorPreguntas: buscarPreguntas(filtros)
-        activate GestorPreguntas
-
-        GestorPreguntas -> PreguntaDAO: buscarPorFiltros(competencia, factor, nombre)
-        activate PreguntaDAO
-        PreguntaDAO --> GestorPreguntas: List<Pregunta>
-        deactivate PreguntaDAO
-
-        GestorPreguntas --> Pantalla: List<PreguntaListadoDTO>
-        deactivate GestorPreguntas
-
-        Pantalla --> Consultor: actualizar grilla
-
-    else actor presiona Eliminar
-
-        Consultor -> Pantalla: eliminar()
-
-        ref over Consultor, Pantalla
+    else el consultor presiona Eliminar
+        ref over Front, PC
             CU023 - Dar de baja Pregunta
         end ref
-
-        ' Actualización de grilla
-        Pantalla -> GestorPreguntas: buscarPreguntas(filtros)
-        activate GestorPreguntas
-
-        GestorPreguntas -> PreguntaDAO: buscarPorFiltros(competencia, factor, nombre)
-        activate PreguntaDAO
-        PreguntaDAO --> GestorPreguntas: List<Pregunta>
-        deactivate PreguntaDAO
-
-        GestorPreguntas --> Pantalla: List<PreguntaListadoDTO>
-        deactivate GestorPreguntas
-
-        Pantalla --> Consultor: actualizar grilla
-
     end
-end
 
-deactivate Pantalla
+    note right of Front
+    Al volver de CU022 o CU023 el Frontend
+    actualiza la grilla repitiendo
+    GET /api/preguntas con los mismos filtros.
+    end note
+end
 
 @enduml
