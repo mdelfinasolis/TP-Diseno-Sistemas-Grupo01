@@ -1,0 +1,232 @@
+@startuml
+title CU009 - Dar de alta Puesto o función
+
+autonumber
+
+actor Consultor
+
+boundary "PantallaMenuPrincipal" as Menu
+boundary "PantallaAltaPuesto" as Pantalla
+control "GestorEmpresas" as GE
+control "GestorCompetencias" as GComp
+control "GestorPuestos" as GP
+participant "MensajeSalidaBuilder" as Builder
+
+database "EmpresaDAO" as EmpresaDAO
+database "CompetenciaDAO" as CompDAO
+database "PuestoDAO" as PuestoDAO
+
+entity "Puesto" as Puesto
+entity "PuestoCompetencia" as PC
+
+' =====================================================
+' INICIO
+' =====================================================
+
+Consultor -> Menu : seleccionarAltaPuesto()
+Menu -> Pantalla : abrir()
+activate Pantalla
+
+' =====================================================
+' PASO 1 - CARGA DE EMPRESAS Y COMPETENCIAS
+' =====================================================
+
+Pantalla -> GE : listarEmpresas()
+activate GE
+GE -> EmpresaDAO : buscarTodos()
+activate EmpresaDAO
+EmpresaDAO --> GE : List<Empresa>
+deactivate EmpresaDAO
+GE --> Pantalla : List<EmpresaListadoDTO>
+deactivate GE
+
+Pantalla -> GComp : listarCompetencias()
+activate GComp
+GComp -> CompDAO : buscarTodos()
+activate CompDAO
+CompDAO --> GComp : List<Competencia>
+deactivate CompDAO
+GComp --> Pantalla : List<CompetenciaListadoDTO>
+deactivate GComp
+
+Pantalla --> Consultor : mostrar pantalla de alta
+
+note right of Pantalla
+Datos:
+- Código
+- Nombre del Puesto
+- Descripción
+- Empresa (selección)
+- Características del Puesto:
+  competencia + ponderación (0 a 10)
+
+Botones:
+- Agregar / Quitar competencia
+- Aceptar
+- Cancelar
+end note
+
+loop hasta que el actor cancele o no desee cargar otro puesto
+
+    loop por cada competencia que el actor agrega o quita
+        alt actor agrega una competencia
+            Consultor -> Pantalla : agregarCompetencia(codigoCompetencia, ponderacion)
+            Pantalla --> Consultor : competencia agregada y quitada de la lista de selección
+
+            note right of Pantalla
+            Cada competencia puede existir
+            una sola vez para el puesto.
+            end note
+        else actor quita una competencia
+            Consultor -> Pantalla : quitarCompetencia(codigoCompetencia)
+            Pantalla --> Consultor : competencia quitada de las características
+        end
+    end
+
+    alt actor presiona Cancelar
+
+        Consultor -> Pantalla : cancelar()
+        Pantalla --> Consultor : cerrar pantalla
+
+    else actor presiona Aceptar
+
+        ' =============================================
+        ' PASO 2 - VALIDACIONES
+        ' =============================================
+
+        Consultor -> Pantalla : aceptar()
+
+        Pantalla -> GP : crearPuesto(datos: PuestoEntradaDTO)
+        activate GP
+
+        create Builder
+        GP -> Builder : <<create>>\nMensajeSalidaBuilder()
+
+        GP -> GP : validarDatos(datos) : List<String>
+        GP -> Builder : agregarErrores(errores)
+
+        note right of GP
+        2.A: se detallan TODAS las omisiones
+        (código, nombre, empresa, al menos una
+        competencia), los campos que superan la
+        longitud máxima, ponderaciones fuera de
+        0..10 y competencias repetidas.
+        end note
+
+        GP -> GP : validarCodigoUnico(codigo) : boolean
+        activate GP
+        GP -> PuestoDAO : existeCodigo(codigo)
+        activate PuestoDAO
+        PuestoDAO --> GP : boolean
+        deactivate PuestoDAO
+        deactivate GP
+
+        opt el código ya existe (2.B)
+            GP -> Builder : agregarError("Ya existe un puesto con el código " + codigo)
+        end
+
+        GP -> GP : validarNombreUnico(nombre) : boolean
+        activate GP
+        GP -> PuestoDAO : existeNombre(nombre)
+        activate PuestoDAO
+        PuestoDAO --> GP : boolean
+        deactivate PuestoDAO
+        deactivate GP
+
+        opt el nombre ya existe (2.B)
+            GP -> Builder : agregarError("Ya existe un puesto con el nombre " + nombre)
+        end
+
+        GP -> Builder : tieneErrores()
+        Builder --> GP : boolean
+
+        alt hay errores
+
+            GP -> Builder : build()
+            Builder --> GP : MensajeSalidaDTO
+            GP --> Pantalla : MensajeSalidaDTO(tipo = ERROR, errores)
+            Pantalla -> Pantalla : mostrarErrores(errores)
+            Pantalla -> Pantalla : emitirAlertaAuditiva()
+            Pantalla --> Consultor : errores de validación
+
+            note right of Pantalla
+            Los errores se muestran sin tapar
+            campos ni botones. Se vuelve al paso 2.
+            end note
+
+        else datos válidos
+
+            ' =========================================
+            ' PASO 3 - REGISTRO DEL PUESTO
+            ' =========================================
+
+            GP -> GE : obtenerEmpresa(idEmpresa)
+            activate GE
+            GE -> EmpresaDAO : buscarPorId(idEmpresa)
+            activate EmpresaDAO
+            EmpresaDAO --> GE : Empresa
+            deactivate EmpresaDAO
+            GE --> GP : Empresa
+            deactivate GE
+
+            create Puesto
+            GP -> Puesto : <<create>>\nPuesto(codigo, nombre, descripcion, empresa)
+
+            loop por cada CompetenciaPuestoEntradaDTO de datos.competencias
+
+                GP -> GComp : obtenerCompetencia(codigoCompetencia)
+                activate GComp
+                GComp -> CompDAO : buscarPorId(codigoCompetencia)
+                activate CompDAO
+                CompDAO --> GComp : Competencia
+                deactivate CompDAO
+                GComp --> GP : Competencia
+                deactivate GComp
+
+                GP -> Puesto : agregarCompetencia(competencia, ponderacionMinima)
+                activate Puesto
+                create PC
+                Puesto -> PC : <<create>>\nPuestoCompetencia(puesto, competencia,\nponderacionMinima)
+                deactivate Puesto
+
+            end
+
+            GP -> PuestoDAO : guardar(puesto)
+            activate PuestoDAO
+            PuestoDAO --> GP : void
+            deactivate PuestoDAO
+
+            GP -> Builder : descripcion("El puesto " + nombre +\n" se ha creado correctamente")
+            GP -> Builder : build()
+            Builder --> GP : MensajeSalidaDTO
+            GP --> Pantalla : MensajeSalidaDTO(tipo = EXITO, descripcion)
+            deactivate GP
+
+            Pantalla --> Consultor : "El puesto " + nombre + " se ha creado\ncorrectamente ¿Desea cargar otro?"
+
+            ' =========================================
+            ' PASOS 4 y 5 - CARGAR OTRO
+            ' =========================================
+
+            alt actor selecciona SI
+
+                Consultor -> Pantalla : seleccionarSI()
+                Pantalla -> Pantalla : limpiarFormulario()
+                Pantalla --> Consultor : mostrar pantalla de alta vacía
+
+            else actor selecciona NO
+
+                Consultor -> Pantalla : seleccionarNO()
+                Pantalla --> Consultor : cerrar pantalla
+
+                note over Consultor, Pantalla
+                Finaliza CU009 y retorna al menú principal.
+                end note
+            end
+        end
+    end
+end
+
+deactivate Pantalla
+
+@enduml
