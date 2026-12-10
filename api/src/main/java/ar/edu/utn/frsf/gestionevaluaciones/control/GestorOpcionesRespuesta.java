@@ -17,7 +17,9 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 
 import static ar.edu.utn.frsf.gestionevaluaciones.control.ValidacionTexto.normalizar;
@@ -53,15 +55,15 @@ public class GestorOpcionesRespuesta {
     }
 
     /** CU021: ítems de la opción seleccionada, ordenados por orden, para la grilla de ponderaciones. */
-    public OpcionRespuestaDetalleDTO obtenerDetalleOpcion(String nombre) {
-        OpcionRespuesta opcion = opcionRespuestaDAO.buscarPorId(nombre);
-        if (opcion == null || opcion.isEliminada()) {
-            return null;
-        }
-        List<ItemOpcionDTO> items = opcion.getItems().stream()
-                .map(i -> new ItemOpcionDTO(i.getOrden(), i.getDescripcion()))
-                .toList();
-        return new OpcionRespuestaDetalleDTO(opcion.getNombre(), opcion.getDescripcion(), items);
+    public Optional<OpcionRespuestaDetalleDTO> obtenerDetalleOpcion(String nombre) {
+        return opcionRespuestaDAO.buscarOpcional(nombre)
+                .filter(o -> !o.isEliminada())
+                .map(o -> {
+                    List<ItemOpcionDTO> items = o.getItems().stream()
+                            .map(i -> new ItemOpcionDTO(i.getOrden(), i.getDescripcion()))
+                            .toList();
+                    return new OpcionRespuestaDetalleDTO(o.getNombre(), o.getDescripcion(), items);
+                });
     }
 
     public OpcionRespuesta obtenerOpcionRespuesta(String nombre) {
@@ -120,7 +122,8 @@ public class GestorOpcionesRespuesta {
 
     /** @return true si no existe una opción de respuesta con ese nombre */
     public boolean validarNombreUnico(String nombre) {
-        return vacio(nombre) || opcionRespuestaDAO.buscarPorId(nombre.trim().toUpperCase()) == null;
+        Predicate<String> existe = n -> opcionRespuestaDAO.buscarPorId(n) != null;
+        return vacio(nombre) || !existe.test(nombre.trim().toUpperCase());
     }
 
     /** CU029 2.C: los órdenes son exactamente 1, 2, ..., n (sin repetir ni saltear). */

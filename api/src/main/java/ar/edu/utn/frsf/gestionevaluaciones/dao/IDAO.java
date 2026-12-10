@@ -1,6 +1,7 @@
 package ar.edu.utn.frsf.gestionevaluaciones.dao;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Interfaz genérica de persistencia (diagrama de clases, Capa de Persistencia).
@@ -19,4 +20,9 @@ public interface IDAO<T, ID> {
     T buscarPorId(ID id);
 
     List<T> buscarTodos();
+
+    /** @return la entidad con ese id, o vacío si no existe (evita exponer {@code null} a quien la busca) */
+    default Optional<T> buscarOpcional(ID id) {
+        return Optional.ofNullable(buscarPorId(id));
+    }
 }
