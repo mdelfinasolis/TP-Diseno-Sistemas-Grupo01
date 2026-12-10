@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -96,13 +97,15 @@ class GestorOpcionesRespuestaTest {
         when(opcionRespuestaDAO.buscarPorNombre("FREC")).thenReturn(List.of(frecuencia()));
         when(opcionRespuestaDAO.buscarPorNombre(null)).thenReturn(List.of(frecuencia()));
         when(opcionRespuestaDAO.buscarPorId("FRECUENCIA")).thenReturn(frecuencia());
+        when(opcionRespuestaDAO.buscarOpcional("FRECUENCIA")).thenReturn(Optional.of(frecuencia()));
+        when(opcionRespuestaDAO.buscarOpcional("NO EXISTE")).thenReturn(Optional.empty());
 
         assertThat(gestor.buscarOpciones(new FiltroOpcionRespuestaEntradaDTO("FREC")))
                 .extracting(o -> o.getNombre()).containsExactly("FRECUENCIA");
         assertThat(gestor.buscarOpciones(null)).hasSize(1);
         assertThat(gestor.listarOpciones()).hasSize(1);
-        assertThat(gestor.obtenerDetalleOpcion("FRECUENCIA").getItems()).hasSize(2);
-        assertThat(gestor.obtenerDetalleOpcion("NO EXISTE")).isNull();
+        assertThat(gestor.obtenerDetalleOpcion("FRECUENCIA").orElseThrow().getItems()).hasSize(2);
+        assertThat(gestor.obtenerDetalleOpcion("NO EXISTE")).isEmpty();
         assertThat(gestor.obtenerOpcionRespuesta(null)).isNull();
         assertThat(gestor.obtenerOpcionRespuesta("FRECUENCIA").obtenerIdentificador()).isEqualTo("FRECUENCIA");
     }
@@ -111,7 +114,7 @@ class GestorOpcionesRespuestaTest {
     void opcionEliminadaNoTieneDetalle() {
         OpcionRespuesta eliminada = frecuencia();
         eliminada.setEliminada(true);
-        when(opcionRespuestaDAO.buscarPorId("FRECUENCIA")).thenReturn(eliminada);
-        assertThat(gestor.obtenerDetalleOpcion("FRECUENCIA")).isNull();
+        when(opcionRespuestaDAO.buscarOpcional("FRECUENCIA")).thenReturn(Optional.of(eliminada));
+        assertThat(gestor.obtenerDetalleOpcion("FRECUENCIA")).isEmpty();
     }
 }

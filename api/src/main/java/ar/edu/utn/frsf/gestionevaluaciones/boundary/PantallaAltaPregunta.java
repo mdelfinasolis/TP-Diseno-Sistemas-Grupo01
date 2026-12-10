@@ -46,11 +46,8 @@ public class PantallaAltaPregunta {
     @GetMapping("/opciones-respuesta/{nombre}")
     @Operation(summary = "Ítems de una opción de respuesta, ordenados")
     public OpcionRespuestaDetalleDTO seleccionarOpcionRespuesta(@PathVariable String nombre) {
-        OpcionRespuestaDetalleDTO detalle = gestorOpcionesRespuesta.obtenerDetalleOpcion(nombre.toUpperCase());
-        if (detalle == null) {
-            throw new RecursoNoEncontradoException("La opción de respuesta " + nombre + " no existe.");
-        }
-        return detalle;
+        return gestorOpcionesRespuesta.obtenerDetalleOpcion(nombre.toUpperCase())
+                .orElseThrow(() -> new RecursoNoEncontradoException("La opción de respuesta " + nombre + " no existe."));
     }
 
     /** Botón Aceptar: valida y registra la pregunta. Ante errores responde 400 con TODOS los errores. */
